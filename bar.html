@@ -441,6 +441,9 @@ if (inOBS) {
   addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
 }
 
+/* a new link pasted into the same tab (only the "#" part changed): start again with it */
+addEventListener('hashchange', () => location.reload());
+
 /* another LikesA counter just asked YouTube: use its answer */
 addEventListener('storage', e => {
   if (DEMO || !e.newValue) return;

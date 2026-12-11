@@ -1,6 +1,17 @@
 # LikesA: YouTube likes, live viewers and subscribers for OBS
 
 **To start, open https://adithyax2.github.io/LikesA/** (free GitHub Pages; it's always there). It walks you through everything.
+
+![The slim bar: likes, people watching now, subscribers](images/bar.png)
+
+![The names strip: newest subscribers, scrolling slowly](images/names.png)
+
+| Long stream (16:9) | Short stream (9:16) |
+|---|---|
+| <img src="images/layout-long.png" alt="Long stream: the bar and the names strip in the black strip above the game" width="560"> | <img src="images/layout-short.png" alt="Short stream: names above the game, the bar under it" width="177"> |
+
+*The pictures use pretend numbers and names.*
+
 You can also double-click `setup.html` in this folder; it works the same way, without the internet page.
 
 - The counter links point to the online pages, so OBS loads them from the internet and they keep working even if this folder moves.
@@ -10,6 +21,8 @@ You can also double-click `setup.html` in this folder; it works the same way, wi
 - `setup.html`: the one-time setup. You get a free YouTube API key, check your channel, pick a look, and copy the links into OBS Browser sources.
 - `bar.html`: the **slim bar** (the default). Likes, live viewers and subscribers on one small line, one Browser source per scene (a long link and a short link).
 - `likes.html`: the **big cards**, one Browser source per number: likes for long and short, live viewers for long and short, and one for subscribers that goes in both.
+- `names.html`: the **names strip**. It slowly scrolls the names of your newest subscribers. One link for long and short scenes.
+- `apps-script/`: the small Google Apps Script the names strip needs (setup step 5 shows it with Copy buttons).
 
 OBS loads them through the links from setup.html (Browser source, "Local file" unticked, `file:///...bar.html?...` or `file:///...likes.html?...`).
 
@@ -47,6 +60,15 @@ OBS loads them through the links from setup.html (Browser source, "Local file" u
 - It asks YouTube exactly what the cards ask, and uses the same localStorage caches (`likesa:v1:<ch>` and `likesa:v1:<ch>:subs`). The long bar, the short bar and any cards together cost the same quota as one set.
 - It fills the height of its Browser box. In 640×72 the numbers are about 35 px tall on a 1080 canvas.
 - Link settings: `key`, `ch`, `for` long|short|any, `show` (any of likes,viewers,subs, comma separated; default all three), `theme` yt|dark|light|red|clean (yt = dark see-through box with red icons), `align` left|center|right (where the bar sits in its box), `color` (hex, no #), `demo=0|1|2`, `preview=1`.
+
+## The names strip (names.html)
+- YouTube only tells the **channel owner** who subscribed, never an API key. So the names come from a small free Google Apps Script in the owner's own Google account (`apps-script/Code.gs` + `apps-script/appsscript.json`), deployed as a Web app ("Execute as: Me", "Who has access: Anyone").
+- The script asks `subscriptions.list` with `myRecentSubscribers=true` (newest first) and sends back only the names, the channel name and its id. It has **read-only** YouTube permission (`youtube.readonly`). It keeps its answer for 50 s, so several strips share it.
+- **Only public subscriptions are shared by YouTube.** People who keep their subscriptions private never show up, so the strip shows some new subscribers, not all of them.
+- The strip asks the script every minute while OBS is streaming or recording (and in a browser tab), every 5 minutes when OBS is just open. A new name joins at the end of the current loop, first in line and in the main colour, so nothing jumps.
+- Where it goes: **long** Browser 1220×72 at Position 680, 14 (same top strip, right of the bar); **short** Browser 1000×72 at Position 40, 28 (black strip above the game, which starts at row 128).
+- Link settings: `src` (the script's Web app URL; it goes after `#`, like the key), `theme`, `color`, `count` (how many names, default 10), `speed` (default 2; 1 slow, 4 fast), `label` (default "New subs"), `demo=1`, `preview=1`. It only ever asks `https://script.google.com/...` links.
+- With nobody to show, the strip stays hidden. Messages only show in the first 90 s after OBS loads it, never while streaming or recording.
 
 ## Link settings (likes.html, the big cards)
 `key`, `ch` (UC… id), `count` likes|viewers|subs, `for` long|short|any, `theme` yt|dark|light|red|clean, `layout` row|stack, `align` left|center|right, `label`, `goal` (empty|auto|number), `color` (hex, no #).

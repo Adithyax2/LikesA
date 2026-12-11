@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ff0033'/%3E%3Cpath d='M8 14h4v11H8zM13.5 25V14l5-7c1.6 0 2.6 1.1 2.3 2.7L20 13h5c1.3 0 2.2 1.1 2 2.3l-1.6 8c-.2 1-1.1 1.7-2.1 1.7z' fill='white'/%3E%3C/svg%3E">
+<title>LikesA - New subscriber names</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  LikesA name strip for OBS (Browser Source): slowly scrolls the names of your newest subscribers.
+  The names come from a small Google Apps Script in your own Google account (setup.html, step 5),
+  because YouTube only gives subscriber names to the channel owner, never to an API key.
+  YouTube only shares people who keep their subscriptions public.
+  Settings come from the link that setup.html makes:
+    src   = your script's Web app URL (https://script.google.com/macros/s/.../exec)
+    theme = yt | dark | light | red | clean     color = accent colour, hex without #
+    count = how many of the newest names (default 10)
+    speed = how fast it scrolls (default 2; 1 = slow, 4 = fast)
+    label = the word in front (default "New subs"; empty = no word)
+    demo  = 1 (pretend names, for testing)    preview = 1 (always show messages, used by setup.html)
+-->
+<style>
+  :root{
+    --accent:#ff0033;
+    --bg:rgba(12,12,16,.62);
+    --edge:rgba(255,255,255,.1);
+    --text:#fff;
+    --icon:var(--accent);
+    --fresh:var(--accent);
+    --sep:rgba(255,255,255,.22);
+    --dot:rgba(255,255,255,.35);
+    --shadow:0 .1em .45em rgba(0,0,0,.25);
+    --pad:4px;
+    --sfs:14px;
+  }
+  .t-dark{ --icon:rgba(255,255,255,.8); --fresh:#fff; }
+  .t-light{ --bg:rgba(255,255,255,.93); --edge:rgba(0,0,0,.06); --text:#141416; --sep:rgba(20,20,22,.16); --dot:rgba(20,20,22,.3); --shadow:0 .1em .45em rgba(0,0,0,.18); }
+  .t-red{ --bg:var(--accent); --edge:rgba(255,255,255,.2); --icon:#fff; --fresh:#fff; --sep:rgba(255,255,255,.4); --dot:rgba(255,255,255,.55); }
+  .t-clean{ --bg:transparent; --edge:transparent; --shadow:none; --sep:rgba(255,255,255,.4); }
+
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  [hidden]{display:none!important}
+
+  #strip{position:absolute;top:50%;left:var(--pad);right:var(--pad);display:flex;align-items:center;box-sizing:border-box;
+    padding:.28em .62em;border-radius:.62em;background:var(--bg);border:.04em solid var(--edge);box-shadow:var(--shadow);
+    white-space:nowrap;transform:translateY(-50%);transition:opacity .6s ease}
+  #strip.off{opacity:0}
+  .t-clean #strip{padding-left:.1em;padding-right:.1em}
+  .t-clean .nm,.t-clean .lab .tx{text-shadow:0 .05em .22em rgba(0,0,0,.8)}
+
+  .lab{flex:none;position:relative;display:flex;align-items:center;gap:.3em;margin-right:.5em;padding-right:.5em;line-height:1.2}
+  .lab::after{content:"";position:absolute;right:0;top:50%;width:.06em;height:.8em;background:var(--sep);transform:translateY(-50%)}
+  .ic{flex:none;width:.95em;height:.95em;display:grid;place-items:center}
+  .ic svg{width:100%;height:100%;fill:var(--icon)}
+  .lab .tx{font-size:.6em;font-weight:750;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+  .t-clean .ic svg{filter:drop-shadow(0 .04em .1em rgba(0,0,0,.7))}
+
+  /* the window the names roll through, with soft edges */
+  #win{flex:1;min-width:0;min-height:1.2em;overflow:hidden;line-height:1.2;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .6em,#000 calc(100% - 1.4em),transparent 100%);
+            mask-image:linear-gradient(90deg,transparent 0,#000 .6em,#000 calc(100% - 1.4em),transparent 100%)}
+  #track{display:inline-flex;will-change:transform}
+  #track.roll{animation:roll var(--dur,20s) linear infinite}
+  @keyframes roll{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--runw,0px)))}}
+  .run{display:inline-flex;align-items:center}
+  .nm{font-size:.88em;font-weight:600;letter-spacing:-.005em}
+  .nm.fresh{color:var(--fresh);font-weight:700}
+  .dot{flex:none;width:.2em;height:.2em;border-radius:50%;background:var(--dot);margin:0 .75em}
+
+  #status{position:fixed;top:50%;left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.55em;
+    padding:.38em .8em;border-radius:.7em;background:rgba(12,12,16,.9);color:#fff;font-size:var(--sfs);font-weight:600;line-height:1.25;
+    transform:translateY(-50%);transition:opacity .3s;white-space:normal}
+  #status::before{content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:#2fd27a}
+  #status.bad::before{background:#ffb020}
+  #status.off{opacity:0}
+</style>
+</head>
+<body>
+<div id="strip" class="off">
+  <div class="lab" id="lab"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span><span class="tx" id="labTx">New subs</span></div>
+  <div id="win"><div id="track"></div></div>
+</div>
+<div id="status" class="off"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- settings from the link ("?" part and "#" part) ---------- */
+const P = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+const cfg = {
+  src: (P.get('src') || '').trim(),
+  theme: (P.get('theme') || 'yt').toLowerCase(),
+  color: (P.get('color') || '').replace(/[^0-9a-f]/gi, ''),
+  count: Math.max(1, Math.min(50, parseInt(P.get('count'), 10) || 10)),
+  speed: Math.max(.5, Math.min(8, parseFloat(P.get('speed')) || 2)),
+  label: P.has('label') ? P.get('label').slice(0, 24) : 'New subs',
+  demo: P.get('demo'),
+  preview: P.get('preview') === '1'
+};
+if (!['yt', 'dark', 'light', 'red', 'clean'].includes(cfg.theme)) cfg.theme = 'yt';
+const DEMO = cfg.demo !== null;
+const inOBS = !!window.obsstudio;
+// only ever ask a Google Apps Script web app
+const SRC_OK = /^https:\/\/script\.google(usercontent)?\.com\/[\w\-./?=&%]+$/.test(cfg.src);
+
+const root = document.documentElement;
+root.classList.add('t-' + cfg.theme);
+if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color)) root.style.setProperty('--accent', '#' + cfg.color);
+
+const $ = id => document.getElementById(id);
+const strip = $('strip'), win = $('win'), track = $('track'), statusEl = $('status');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+$('labTx').textContent = cfg.label;
+$('labTx').hidden = !cfg.label;
+
+/* ---------- pretend names (demo=1) ---------- */
+const demo = {
+  pool: ['Sai Kiran', 'Gaming With Arjun', 'Priya FF', 'Mahesh 007', 'Karthik Plays', 'Venkat Gamer', 'Harsha Vardhan', 'Rohit OP',
+         'Sneha Reddy', 'Telugu Pro Boy', 'Anil Kumar', 'Teja Headshot', 'Nikhil FF', 'Bunny Gaming', 'Lokesh Rush'],
+  list: [],
+  respond() {
+    if (!this.list.length) this.list = this.pool.slice(0, 8).map(name => ({ name }));
+    else if (Math.random() < .45) {
+      const left = this.pool.filter(n => !this.list.some(s => s.name === n));
+      if (left.length) this.list.unshift({ name: left[Math.floor(Math.random() * left.length)] });
+    }
+    return { ok: true, channel: 'Demo channel', channelId: 'UCdemo', subs: this.list.slice(0, 20) };
+  }
+};
+
+/* ---------- ask your Google script ---------- */
+function fail(reason, msg) { const e = new Error(msg || reason); e.reason = reason; return e; }
+async function ask() {
+  if (DEMO) { await sleep(150); return demo.respond(); }
+  let r;
+  try { r = await fetch(cfg.src, { cache: 'no-store', credentials: 'omit', redirect: 'follow' }); }
+  catch (e) { throw fail('network'); }
+  const text = await r.text();
+  let j;
+  try { j = JSON.parse(text); } catch (e) { throw fail(/<html|<!doctype/i.test(text) ? 'notPublic' : 'badAnswer'); }
+  if (!j || j.ok !== true) throw fail('script', String((j && j.error) || 'unknown'));
+  return j;
+}
+
+/* ---------- one shared answer for every name strip (long + short), like the other LikesA counters ---------- */
+const S = { obsStreaming: null, obsRecording: null, loadedAt: Date.now() };
+const ME = Math.random().toString(36).slice(2);
+let h = 0;
+for (const ch of cfg.src) h = (h * 31 + ch.charCodeAt(0)) | 0;
+const CK = 'likesa:v1:names:' + (h >>> 0).toString(36), LK = CK + ':lock';
+let cache = null, timer = 0;
+
+function readCache() { try { return JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) { return null; } }
+function writeCache(c) { try { localStorage.setItem(CK, JSON.stringify(c)); } catch (e) {} }
+function lock() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LK) || 'null');
+    if (v && v.who !== ME && Date.now() - v.t < 8000) return false;
+    localStorage.setItem(LK, JSON.stringify({ who: ME, t: Date.now() }));
+  } catch (e) {}
+  return true;
+}
+function unlock() { try { const v = JSON.parse(localStorage.getItem(LK) || 'null'); if (v && v.who === ME) localStorage.removeItem(LK); } catch (e) {} }
+
+/* every minute while streaming or recording (and outside OBS), every 5 minutes when OBS is just open */
+function pace(c) {
+  if (DEMO) return 6000;
+  if (c && c.err) return /quota|limit|too many/i.test(c.err.msg || '') ? 10 * 60e3 : 60e3;
+  return !inOBS || S.obsStreaming || S.obsRecording ? 60e3 : 300e3;
+}
+
+async function tick(force) {
+  clearTimeout(timer);
+  const now = Date.now();
+  const c = DEMO ? cache : readCache();
+  if (!force && c && now - c.t < pace(c) - 1000) { apply(c); return plan(c); }
+  if (!DEMO && !lock()) { if (c && now - c.t < 120e3) apply(c); timer = setTimeout(() => tick(force), 2000); return; }
+  const next = { t: now, names: null, okT: (c && c.okT) || 0, err: null };
+  try {
+    const j = await ask();
+    next.names = (Array.isArray(j.subs) ? j.subs : [])
+      .map(s => String((s && s.name) || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .map(n => n.length > 32 ? n.slice(0, 31) + '…' : n);
+    next.okT = now;
+  } catch (e) {
+    next.err = { reason: e.reason || '', msg: e.message || '' };
+    if (c && c.names && now - (c.okT || 0) < 60 * 60e3) next.names = c.names;   // keep the last names for a while
+  }
+  if (!DEMO) { writeCache(next); unlock(); }
+  apply(next);
+  plan(next);
+}
+function plan(c) { timer = setTimeout(() => tick(false), Math.max(1000, pace(c) - (Date.now() - c.t)) + Math.random() * 800); }
+
+/* ---------- the rolling names ---------- */
+let seen = null, shown = '', pending = null;
+
+function apply(c) {
+  cache = c;
+  const names = (c.names || []).filter((n, i, a) => a.indexOf(n) === i).slice(0, cfg.count);
+  if (seen === null && c.names) seen = new Set(names);      // names already there when OBS loaded the strip
+  const key = JSON.stringify(names);
+  if (key !== shown) {
+    shown = key;
+    if (!names.length || !track.classList.contains('roll')) build(names);
+    else pending = names;                                   // swap at the end of the loop, so nothing jumps
+  }
+  strip.classList.toggle('off', !names.length);
+  status();
+}
+
+function makeRun(names, times) {
+  const run = document.createElement('div');
+  run.className = 'run';
+  for (let t = 0; t < times; t++) names.forEach(n => {
+    const s = document.createElement('span');
+    s.className = 'nm' + (seen && !seen.has(n) ? ' fresh' : '');
+    s.textContent = n;
+    const d = document.createElement('span');
+    d.className = 'dot';
+    run.append(s, d);
+  });
+  return run;
+}
+
+function build(names) {
+  pending = null;
+  track.classList.remove('roll');
+  track.textContent = '';
+  if (!names.length) return;
+  let run = makeRun(names, 1);
+  track.append(run);
+  const winW = win.clientWidth, oneW = run.offsetWidth || 1;
+  const times = Math.max(1, Math.ceil(winW / oneW));
+  if (times > 1) { run.remove(); run = makeRun(names, times); track.append(run); }
+  track.append(run.cloneNode(true));                         // two copies, so the loop has no gap
+  const runW = run.offsetWidth;
+  const em = parseFloat(getComputedStyle(strip).fontSize) || 30;
+  track.style.setProperty('--runw', runW + 'px');
+  track.style.setProperty('--dur', (runW / (cfg.speed * em)).toFixed(2) + 's');
+  void track.offsetWidth;
+  track.classList.add('roll');
+}
+track.addEventListener('animationiteration', () => { if (pending) build(pending); });
+
+/* ---------- size: fill the height of the Browser box ---------- */
+function fit() {
+  const W = innerWidth, H = innerHeight;
+  if (!W || !H) return;
+  const pad = Math.max(2, Math.round(Math.min(W, H) * 0.06));
+  root.style.setProperty('--pad', pad + 'px');
+  root.style.setProperty('--sfs', Math.max(10, Math.min(18, Math.round((H - 2 * pad) / 2.9))) + 'px');
+  strip.style.fontSize = '100px';
+  const s = (H - 2 * pad) / strip.offsetHeight;
+  strip.style.fontSize = Math.max(6, 100 * s) + 'px';
+  if (cache) build(JSON.parse(shown || '[]'));
+}
+
+/* ---------- small message (only off-air, so viewers never see it) ---------- */
+function friendly(e) {
+  const m = e.msg || '';
+  if (e.reason === 'network') return 'Can’t reach your Google script. Check the internet, and that the script is deployed with “Who has access: Anyone”.';
+  if (e.reason === 'notPublic') return 'Your Google script asked for a sign-in. Deploy it again with “Who has access: Anyone” (setup.html, step 5).';
+  if (e.reason === 'badAnswer') return 'That link is not the LikesA names script. Copy the Web app URL again (setup.html, step 5).';
+  if (/YouTube is not defined/i.test(m)) return 'Add the “YouTube Data API v3” service to your script, then deploy a new version (setup.html, step 5).';
+  if (/quota|limit/i.test(m)) return 'Google’s daily limit for your script is reached. The names come back tomorrow.';
+  if (/auth|permission|login|forbidden/i.test(m)) return 'Your script needs your OK again. Open it and click Run once, then Allow.';
+  return 'Your script said: ' + m.slice(0, 140);
+}
+
+function status() {
+  let txt = '', bad = false;
+  const c = cache;
+  if (!DEMO && !cfg.src) { txt = 'The names strip is not set up yet. Open setup.html, step 5.'; bad = true; }
+  else if (!DEMO && !SRC_OK) { txt = 'That link is not a Google Apps Script link. Copy it again from setup.html, step 5.'; bad = true; }
+  else if (c && c.err) { txt = friendly(c.err); bad = true; }
+  else if (!c) txt = 'Getting your newest subscribers…';
+  else if (!(c.names || []).length) txt = 'Ready. No public subscribers to show yet. Names appear when someone subscribes with a public subscription.';
+  const on = !strip.classList.contains('off');
+  const busy = S.obsStreaming || S.obsRecording;
+  const showIt = !!txt && (!on || bad) && (!inOBS || cfg.preview || (!busy && (Date.now() - S.loadedAt < 90e3 || (!cfg.src && !DEMO))));
+  statusEl.textContent = txt;
+  statusEl.classList.toggle('bad', bad);
+  statusEl.classList.toggle('off', !showIt);
+  strip.style.visibility = showIt ? 'hidden' : '';
+}
+
+/* ---------- OBS: ask more often while streaming or recording ---------- */
+if (inOBS) {
+  try {
+    window.obsstudio.getStatus(s => { S.obsStreaming = !!(s && s.streaming); S.obsRecording = !!(s && s.recording); status(); });
+  } catch (e) {}
+  addEventListener('obsStreamingStarted', () => { S.obsStreaming = true; status(); setTimeout(() => tick(true), 5000); });
+  addEventListener('obsStreamingStopped', () => { S.obsStreaming = false; status(); });
+  addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
+  addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
+}
+
+/* a new link pasted into the same tab (only the "#" part changed): start again with it */
+addEventListener('hashchange', () => location.reload());
+
+/* another name strip just asked: use its answer */
+addEventListener('storage', e => {
+  if (DEMO || e.key !== CK || !e.newValue) return;
+  try { apply(JSON.parse(e.newValue)); } catch (err) {}
+});
+
+/* ---------- start ---------- */
+fit();
+addEventListener('resize', fit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+status();
+setTimeout(status, 91e3);
+if (DEMO || SRC_OK) setTimeout(() => tick(false), DEMO ? 300 : 300 + Math.random() * 1500);
+})();
+</script>
+</body>
+</html>

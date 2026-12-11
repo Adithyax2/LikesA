@@ -96,6 +96,11 @@
   .locked{opacity:.45;pointer-events:none;filter:grayscale(1)}
   .subs-off .subsOnly{display:none!important}
   .viewers-off .viewersOnly{display:none!important}
+  .names-off .namesOnly{display:none!important}
+  textarea.code{display:block;width:100%;height:150px;box-sizing:border-box;font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.45;color:var(--ink-2);background:var(--soft);border:1px solid #d6d6de;border-radius:11px;padding:10px 92px 10px 12px;resize:vertical;white-space:pre;overflow:auto;outline:none}
+  .codebox{position:relative;margin:8px 0 6px}
+  .codebox button{position:absolute;right:8px;top:8px;height:34px;padding:0 14px}
+  .opt{font-weight:400;color:var(--ink-3);font-size:14px}
   .kind-bar .cardsOnly{display:none!important}
   .kind-cards .barOnly{display:none!important}
   .seg.big button{height:auto;min-height:36px;padding:7px 14px;text-align:left;flex-direction:column;align-items:flex-start;gap:0}
@@ -228,6 +233,13 @@
           <button data-v="off" type="button">Don't show</button>
         </div>
       </div>
+      <div>
+        <div class="f">Names of new subscribers <span class="hint">(a strip at the top, set up in step 5)</span></div>
+        <div class="seg" id="namesSeg">
+          <button data-v="on" type="button">Show it</button>
+          <button data-v="off" type="button">Don't show</button>
+        </div>
+      </div>
       <div class="subsOnly cardsOnly">
         <label class="f" for="subsGoalSel">Subscriber goal</label>
         <div class="row">
@@ -262,7 +274,7 @@
         <p class="cap">Long stream (16:9)</p>
         <div class="screen wide" id="pvWide">
           <div class="lay"><div class="game" style="top:9.26%;bottom:9.63%"><div class="hud" style="left:1.4%;top:4%;width:7.5%;height:16%"></div><div class="hud" style="right:1.4%;bottom:5%;width:14%;height:23%"></div><span class="tag">YOUR GAME</span></div></div>
-          <iframe id="ifWideBar" title="Long stream bar preview"></iframe><iframe id="ifWide" title="Long stream preview"></iframe><iframe id="ifWideViewers" title="Long stream viewers preview"></iframe><iframe id="ifWideSubs" title="Long stream subscribers preview"></iframe></div>
+          <iframe id="ifWideNames" title="Long stream names preview"></iframe><iframe id="ifWideBar" title="Long stream bar preview"></iframe><iframe id="ifWide" title="Long stream preview"></iframe><iframe id="ifWideViewers" title="Long stream viewers preview"></iframe><iframe id="ifWideSubs" title="Long stream subscribers preview"></iframe></div>
       </div>
       <div class="pv">
         <p class="cap">Short stream (9:16)</p>
@@ -270,7 +282,7 @@
           <div class="lay"><div class="game" style="top:6.67%;bottom:53.9%"><span class="tag">YOUR GAME</span></div><div class="cam" style="top:46.1%;bottom:12%"><span class="tag">HAND CAM</span></div></div>
           <div class="shorts-ui"><i></i><i></i><i></i><i></i></div>
           <div class="shorts-bottom"><i style="width:55%"></i><i style="width:80%"></i></div>
-          <iframe id="ifTallBar" title="Short stream bar preview"></iframe><iframe id="ifTall" title="Short stream preview"></iframe><iframe id="ifTallViewers" title="Short stream viewers preview"></iframe><iframe id="ifTallSubs" title="Short stream subscribers preview"></iframe></div>
+          <iframe id="ifTallNames" title="Short stream names preview"></iframe><iframe id="ifTallBar" title="Short stream bar preview"></iframe><iframe id="ifTall" title="Short stream preview"></iframe><iframe id="ifTallViewers" title="Short stream viewers preview"></iframe><iframe id="ifTallSubs" title="Short stream subscribers preview"></iframe></div>
       </div>
     </div>
   </div>
@@ -352,7 +364,97 @@
   </div>
 </section>
 
-<footer>LikesA runs in your browser and in OBS. Your key is saved only in this browser and in your OBS links (after the "#", a part of a link that's never sent to any web server, only to Google). It reads your public like, viewer and subscriber counts from YouTube's official API.</footer>
+<!-- STEP 5 -->
+<section class="step namesOnly" id="s5">
+  <h2><span class="n">5</span>Names of new subscribers <span class="opt">(optional)</span></h2>
+  <p class="lead">A thin strip at the top of your stream slowly scrolls the names of your newest subscribers. You set it up once, in about 5 minutes.</p>
+  <div class="body">
+    <div class="note" style="margin:0 0 16px"><b>Good to know.</b> YouTube only shares subscribers who keep their subscriptions <b>public</b>. Many people keep them private, so not every new subscriber will show up. An API key can't read subscriber names (only the channel owner can), so this uses a small free Google script in your own Google account. It can only <b>read</b> YouTube, and it sends out only the names.</div>
+    <details id="namesHelp" open>
+      <summary>Show me how</summary>
+      <ol class="howto">
+        <li>Open <a href="https://script.google.com/create" target="_blank" rel="noopener">Google Apps Script: new project</a>. Use the Google account that owns your YouTube channel.</li>
+        <li>Click <b>Untitled project</b> at the top, type <b>LikesA names</b>, and click <b>Rename</b>.</li>
+        <li>Click in the code box, press <kbd>Ctrl</kbd>+<kbd>A</kbd> and <kbd>Delete</kbd>, then paste this code:
+          <div class="codebox"><textarea class="code" id="gsCode" readonly spellcheck="false">// LikesA names: tells the OBS name strip who your newest PUBLIC subscribers are.
+// It only reads (YouTube read-only permission) and only sends names.
+// Deploy &gt; New deployment &gt; Web app. Execute as: Me. Who has access: Anyone.
+function doGet() {
+  var cache = CacheService.getScriptCache();
+  var text = cache.get('likesa-names');
+  if (!text) {
+    var out;
+    try {
+      var me = YouTube.Channels.list('snippet', { mine: true });
+      var ch = (me.items || [])[0];
+      var r = YouTube.Subscriptions.list('snippet,subscriberSnippet', { myRecentSubscribers: true, maxResults: 20 });
+      out = {
+        ok: true,
+        channel: ch ? ch.snippet.title : '',
+        channelId: ch ? ch.id : '',
+        subs: (r.items || []).map(function (s) {
+          return { name: (s.subscriberSnippet || {}).title || '', at: (s.snippet || {}).publishedAt || '' };
+        }).filter(function (s) { return s.name; })
+      };
+    } catch (e) {
+      out = { ok: false, error: String(e) };
+    }
+    text = JSON.stringify(out);
+    if (out.ok) cache.put('likesa-names', text, 50);
+  }
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}</textarea><button class="primary" data-copy="gsCode" type="button">Copy</button></div></li>
+        <li>Click the gear (<b>Project Settings</b>) on the left and tick <b>Show "appsscript.json" manifest file in editor</b>. Go back to <b>Editor</b> (the <b>&lt;&gt;</b> icon on the left), click <b>appsscript.json</b>, select everything and paste this. It turns on YouTube and asks only to <b>read</b> it:
+          <div class="codebox"><textarea class="code" id="gsManifest" readonly spellcheck="false" style="height:120px">{
+  "timeZone": "Etc/UTC",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "dependencies": {
+    "enabledAdvancedServices": [
+      { "userSymbol": "YouTube", "serviceId": "youtube", "version": "v3" }
+    ]
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/youtube.readonly"
+  ],
+  "webapp": {
+    "executeAs": "USER_DEPLOYING",
+    "access": "ANYONE_ANONYMOUS"
+  }
+}</textarea><button class="primary" data-copy="gsManifest" type="button">Copy</button></div>
+          Press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save.</li>
+        <li>Click <b>Deploy</b> (top right), then <b>New deployment</b>. Click the gear next to <b>Select type</b> and pick <b>Web app</b>. Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Click <b>Deploy</b>.</li>
+        <li>Click <b>Authorize access</b> and pick the account that owns your channel. If Google says "Google hasn't verified this app", click <b>Advanced</b>, then <b>Go to LikesA names (unsafe)</b>, then <b>Allow</b>. It's your own script, so that's fine.</li>
+        <li>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>), paste it below and click <b>Check</b>. Keep this link to yourself, like your key.</li>
+      </ol>
+    </details>
+    <label class="f" for="namesIn" style="margin-top:14px">Your script's Web app URL</label>
+    <div class="row"><input type="text" id="namesIn" placeholder="https://script.google.com/macros/s/.../exec" spellcheck="false" autocomplete="off"><button class="primary" id="namesCheck" type="button">Check</button></div>
+    <div class="result" id="namesResult"></div>
+
+    <div id="s5links">
+      <div class="links" style="margin-top:18px">
+        <div class="lk" style="grid-column:1/-1">
+          <h3>Names link (for long and short)</h3>
+          <p>One link for both kinds of scene. Only the size and the position are different.</p>
+          <div class="urlbox"><input type="text" id="urlNames" readonly><button class="primary" data-copy="urlNames" type="button">Copy</button></div>
+          <div class="size"><b>Long</b> scene: Browser <b>Width <span data-names="longW"></span></b>, <b>Height <span data-names="h"></span></b>. Position <b><span data-names="longX"></span></b> and <b><span data-names="longY"></span></b> (top strip, right of the bar)<br>
+            <b>Short</b> scene: Browser <b>Width <span data-names="shortW"></span></b>, <b>Height <span data-names="h"></span></b>. Position <b><span data-names="shortX"></span></b> and <b><span data-names="shortY"></span></b> (black strip above the game)</div>
+        </div>
+      </div>
+      <div class="obs">
+        <ol class="howto">
+          <li>In OBS, in your <b>long</b> scene, add a <b>Browser</b> source named <b>LikesA Names</b>. Untick <b>Local file</b>, paste the names link into <b>URL</b>, and set the long <b>Width</b> and <b>Height</b> above. Click <b>OK</b>.</li>
+          <li>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> and set the long <b>Position</b> above.</li>
+          <li>Do the same in your <b>short</b> scene, with the short size and position.</li>
+        </ol>
+        <div class="note">The newest name comes first. Someone who subscribes during your stream shows up within a minute or two, in your main colour. When there's nobody to show, the strip stays hidden.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>LikesA runs in your browser and in OBS. Your key and your script link are saved only in this browser and in your OBS links (after the "#", a part of a link that's never sent to any web server, only to Google). It reads your public like, viewer and subscriber counts from YouTube's official API.</footer>
 </div>
 
 <script>
@@ -366,14 +468,18 @@ const barBase = base.replace(/likes\.html$/, 'bar.html');
 // the slim bar: Browser size, and where it goes (measured from your recent lives:
 // long = black strip above the game, 0-100 of 1080; short = right under the game, which ends near 885 of 1920)
 const BAR = { w: 640, h: 72, long: { x: 20, y: 14, align: 'left' }, short: { x: 220, y: 896, align: 'center' } };
+// the names strip: long = same top strip, right of the bar; short = black strip above the game (game starts at 128 of 1920)
+const namesBase = base.replace(/likes\.html$/, 'names.html');
+const NAMES = { h: 72, long: { x: 680, y: 14, w: 1220 }, short: { x: 40, y: 28, w: 1000 } };
 
 let st = Object.assign({ chIn: '', key: '', ch: '', chName: '', kind: 'bar', theme: 'yt', layout: 'row', goal: '', goalNum: 500, label: 'Likes', color: '#ff0033',
-    subs: 'on', subsGoal: 'auto', subsGoalNum: 1000, subsLabel: 'Subscribers', viewers: 'on', viewersLabel: 'Watching' },
+    subs: 'on', subsGoal: 'auto', subsGoalNum: 1000, subsLabel: 'Subscribers', viewers: 'on', viewersLabel: 'Watching', names: 'on', namesUrl: '', namesOk: false },
   (() => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {} };
 
 /* ---- fill the form ---- */
 $('chIn').value = st.chIn;
+$('namesIn').value = st.namesUrl;
 $('keyIn').value = st.key;
 $('labelIn').value = st.label;
 $('subsLabelIn').value = st.subsLabel;
@@ -398,6 +504,7 @@ seg('themeSeg', 'theme');
 seg('layoutSeg', 'layout');
 seg('subsSeg', 'subs');
 seg('viewersSeg', 'viewers');
+seg('namesSeg', 'names');
 
 $('eye').onclick = () => { const k = $('keyIn'); k.type = k.type === 'password' ? 'text' : 'password'; };
 $('goalSel').onchange = () => { $('goalNum').hidden = $('goalSel').value !== 'fixed'; changed(); };
@@ -409,6 +516,10 @@ $('subsLabelIn').oninput = changed;
 $('viewersLabelIn').oninput = changed;
 $('colorIn').oninput = changed;
 $('colorReset').onclick = () => { $('colorIn').value = '#ff0033'; changed(); };
+$('namesIn').addEventListener('input', () => {
+  st.namesUrl = $('namesIn').value.trim(); st.namesOk = false;
+  $('namesResult').className = 'result'; save(); renderLinks();
+});
 ['chIn', 'keyIn'].forEach(id => $(id).addEventListener('input', () => {
   // channel or key changed: need a new check before the links are right
   st.ch = ''; st.chName = ''; st.chIn = $('chIn').value.trim(); st.key = $('keyIn').value.trim();
@@ -442,9 +553,10 @@ function lookParams(kind) {
 /* a counter link: settings after "?", the key after "#".
    Browsers never send the "#" part to the web server, so the key only ever goes to Google. */
 function url(file, p) {
-  const key = p.key;
-  delete p.key;
-  return file + '?' + new URLSearchParams(p).toString() + (key ? '#key=' + encodeURIComponent(key) : '');
+  const secret = new URLSearchParams();
+  ['key', 'src'].forEach(k => { if (p[k]) secret.set(k, p[k]); delete p[k]; });
+  const s = secret.toString();
+  return file + '?' + new URLSearchParams(p).toString() + (s ? '#' + s : '');
 }
 function link(which, extra) {
   return url(base, Object.assign({}, extra, { for: which }, lookParams('likes')));
@@ -462,6 +574,14 @@ function barLink(which, extra) {
 document.querySelectorAll('[data-bar]').forEach(e => {
   e.textContent = { w: BAR.w, h: BAR.h, longX: BAR.long.x, longY: BAR.long.y, shortX: BAR.short.x, shortY: BAR.short.y }[e.dataset.bar];
 });
+function namesLink(extra) {
+  const p = Object.assign({}, extra, { theme: st.theme });
+  if (st.color.toLowerCase() !== '#ff0033') p.color = st.color.replace('#', '');
+  return url(namesBase, p);
+}
+document.querySelectorAll('[data-names]').forEach(e => {
+  e.textContent = { h: NAMES.h, longW: NAMES.long.w, longX: NAMES.long.x, longY: NAMES.long.y, shortW: NAMES.short.w, shortX: NAMES.short.x, shortY: NAMES.short.y }[e.dataset.names];
+});
 function subsLink(extra) {
   return url(base, Object.assign({}, extra, { count: 'subs' }, lookParams('subs')));
 }
@@ -470,6 +590,7 @@ function subsLink(extra) {
 function paintForm() {
   document.body.classList.toggle('subs-off', st.subs === 'off');
   document.body.classList.toggle('viewers-off', st.viewers === 'off');
+  document.body.classList.toggle('names-off', st.names === 'off');
   document.body.classList.toggle('kind-bar', st.kind !== 'cards');
   document.body.classList.toggle('kind-cards', st.kind === 'cards');
   const noWords = st.theme === 'yt';
@@ -506,6 +627,10 @@ function renderPreviews() {
     // the slim bar: one per canvas, at its spot
     ['long', 'short'].forEach(f => setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideBar' : 'ifTallBar'),
       canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [BAR[f].x, BAR[f].y], size: [BAR.w, BAR.h], off: !isBar, src: () => barLink(f, demo) }));
+    // the names strip (pretend names)
+    ['long', 'short'].forEach(f => setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideNames' : 'ifTallNames'),
+      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [NAMES[f].x, NAMES[f].y], size: [NAMES[f].w, NAMES.h], off: st.names === 'off',
+      src: () => namesLink({ demo: '1', preview: '1' }) }));
     setups.forEach(s => {
       [s.ifr.width, s.ifr.height] = s.size || [w, h];
       s.ifr.hidden = s.off;
@@ -536,6 +661,10 @@ function renderLinks() {
   $('urlSubs').value = ready ? subsLink(auth) : '';
   $('urlBarLong').value = ready ? barLink('long', auth) : '';
   $('urlBarShort').value = ready ? barLink('short', auth) : '';
+  const nready = !!(st.namesUrl && st.namesOk);
+  $('s5links').classList.toggle('locked', !nready);
+  $('urlNames').value = nready ? namesLink({ src: st.namesUrl }) : '';
+  $('s5').classList.toggle('done', nready);
   $('testLink').href = ready ? (st.kind !== 'cards' ? barLink('long', auth) : link('long', auth)) : '#';
   const [w, h] = SIZES[st.layout];
   document.querySelectorAll('.size .w').forEach(e => e.textContent = w);
@@ -645,9 +774,56 @@ $('checkBtn').onclick = async () => {
   }
 };
 
+/* ---- step 5: check the names script ---- */
+$('namesCheck').onclick = async () => {
+  const out = $('namesResult'), btn = $('namesCheck');
+  const u = $('namesIn').value.trim();
+  const fail = msg => { out.className = 'result show bad'; out.innerHTML = esc(msg); st.namesOk = false; save(); renderLinks(); };
+  if (!u) return fail('Paste your script\'s Web app URL first. It ends in /exec.');
+  if (/\/dev\/?$/.test(u)) return fail('That\'s the test link (it ends in /dev). Copy the Web app URL that ends in /exec.');
+  if (!/^https:\/\/script\.google\.com\/(a\/[^/\s]+\/)?macros\/s\/[\w-]+\/exec\/?$/.test(u)) return fail('That doesn\'t look like a Web app URL. It starts with https://script.google.com/macros/s/ and ends in /exec.');
+  btn.disabled = true; btn.textContent = 'Checking...';
+  st.namesUrl = u;
+  try {
+    let r;
+    try { r = await fetch(u, { cache: 'no-store', credentials: 'omit' }); }
+    catch (e) { throw new Error('Could not reach the script. Check that you deployed it with "Who has access: Anyone", and check your internet.'); }
+    const text = await r.text();
+    let j;
+    try { j = JSON.parse(text); }
+    catch (e) { throw new Error(/<html|<!doctype/i.test(text) ? 'The script asked for a sign-in. Deploy it again with "Who has access: Anyone".' : 'That link did not answer like the LikesA names script. Copy the Web app URL again.'); }
+    if (!j || j.ok !== true) {
+      const m = String((j && j.error) || '');
+      if (/YouTube is not defined/i.test(m)) throw new Error('The script can\'t find YouTube. Paste the appsscript.json part again and save. Then click Deploy, Manage deployments, the pencil, Version: New version, and Deploy.');
+      throw new Error('The script said: ' + (m || 'unknown error'));
+    }
+    if (!j.channelId) throw new Error('The script works, but that Google account has no YouTube channel. Make the script while signed in with the account that owns your channel.');
+    if (st.ch && j.channelId !== st.ch) throw new Error(`The script reads the channel "${j.channel}", not the one from step 2 ("${st.chName || st.ch}"). Make the script while signed in with the account that owns your channel, and pick that channel if Google asks.`);
+    st.namesOk = true; save();
+    const names = (Array.isArray(j.subs) ? j.subs : []).map(x => String((x && x.name) || '')).filter(Boolean);
+    let lines = `<li>Your script works. It reads the channel <b>${esc(j.channel || '')}</b>.</li>`;
+    lines += names.length
+      ? `<li>Newest public subscribers: <b>${names.slice(0, 5).map(esc).join('</b>, <b>')}</b>${names.length > 5 ? ' and more' : ''}.</li>`
+      : '<li>No public subscribers to show yet. That\'s OK: names appear when someone subscribes with a public subscription.</li>';
+    out.className = 'result show ok';
+    out.innerHTML = `<ul style="margin:0">${lines}</ul><div style="margin-top:8px">All good. Copy the names link below into OBS.</div>`;
+    $('namesHelp').open = false;
+    renderLinks();
+  } catch (e) {
+    fail(e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Check';
+  }
+};
+
 paintForm();
 renderPreviews();
 renderLinks();
+if (st.namesOk && st.namesUrl) {
+  $('namesHelp').open = false;
+  $('namesResult').className = 'result show ok';
+  $('namesResult').innerHTML = 'Checked before. Click Check again to test it now.';
+}
 if (st.ch && st.chName) {
   $('result').className = 'result show ok';
   $('result').innerHTML = `<div class="chan"><div><b>${esc(st.chName)}</b><div class="hint">Checked before. Click Check again to test it now.</div></div></div>`;
