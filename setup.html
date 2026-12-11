@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LikesA setup - likes, subscribers and live viewers for OBS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --red:#ff0033; --ink:#151518; --ink-2:#4a4a52; --ink-3:#7c7c86; --line:#e6e6eb; --soft:#f5f5f8; --card:#fff;
+    --ok:#12a150; --warn:#c77700; --bad:#d4002a;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--soft)}
+  body{margin:0;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:#0b57d0}
+  .page{max-width:1040px;margin:0 auto;padding:36px 24px 80px}
+
+  header{display:flex;align-items:center;gap:16px;margin-bottom:28px}
+  .logo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;
+    background:radial-gradient(circle at 32% 26%,#ff6f86 0%,var(--red) 55%,#c4001f 100%);box-shadow:0 6px 18px rgba(255,0,51,.3)}
+  .logo svg{width:27px;height:27px;fill:#fff}
+  h1{font-size:28px;line-height:1.15;margin:0;letter-spacing:-.02em;font-weight:750}
+  header p{margin:2px 0 0;color:var(--ink-2)}
+
+  .step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin-bottom:18px}
+  .step > h2{display:flex;align-items:center;gap:12px;font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+  .n{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-size:15px;display:grid;place-items:center;flex:none}
+  .step.done .n{background:var(--ok)}
+  .lead{color:var(--ink-2);margin:0 0 16px 42px}
+  .body{margin-left:42px}
+
+  ol.howto{margin:0;padding-left:22px}
+  ol.howto li{margin:0 0 10px;padding-left:4px}
+  ol.howto b{font-weight:650}
+  .note{background:var(--soft);border-radius:12px;padding:12px 14px;color:var(--ink-2);font-size:14px;margin-top:14px}
+  details summary{cursor:pointer;color:#0b57d0;font-weight:600;margin-bottom:10px}
+
+  label.f{display:block;font-weight:650;margin:0 0 6px}
+  .hint{font-weight:400;color:var(--ink-3);font-size:13.5px}
+  .row{display:flex;gap:10px;align-items:center}
+  input[type=text],input[type=password],input[type=number],select{font:inherit;color:inherit;height:44px;padding:0 14px;border:1px solid #d6d6de;border-radius:11px;background:#fff;width:100%;outline:none;transition:border-color .15s, box-shadow .15s}
+  input:focus,select:focus{border-color:#7aa7ff;box-shadow:0 0 0 3px rgba(11,87,208,.15)}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:760px){.fields{grid-template-columns:1fr}}
+  button{font:inherit;cursor:pointer;border-radius:11px;border:1px solid transparent;height:44px;padding:0 20px;font-weight:650}
+  .primary{background:var(--ink);color:#fff}
+  .primary:hover{background:#000}
+  .primary:disabled{opacity:.5;cursor:default}
+  .ghost{background:#fff;border-color:#d6d6de;color:var(--ink)}
+  .ghost:hover{background:var(--soft)}
+  .eye{flex:none;width:44px;padding:0;display:grid;place-items:center}
+  .eye svg{width:20px;height:20px;fill:var(--ink-2)}
+
+  .result{margin-top:16px;border-radius:14px;padding:14px 16px;display:none}
+  .result.show{display:block}
+  .result.ok{background:#eefaf3;border:1px solid #c6ebd5}
+  .result.bad{background:#fff1f3;border:1px solid #ffd0d8;color:#8a0019}
+  .chan{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .chan img{width:42px;height:42px;border-radius:50%;background:#ddd}
+  .chan b{font-size:16px}
+  .result ul{margin:6px 0 0;padding-left:20px}
+  .result li{margin:2px 0}
+
+  .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;flex-wrap:wrap}
+  .seg button{height:36px;padding:0 14px;border-radius:9px;background:transparent;color:var(--ink-2);font-weight:600;display:flex;align-items:center;gap:8px}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .sw{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+  .look{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin-bottom:22px}
+  @media (max-width:760px){.look{grid-template-columns:1fr}}
+  .look .f{margin-bottom:8px;font-weight:650}
+  input[type=color]{width:44px;height:44px;border:1px solid #d6d6de;border-radius:11px;padding:4px;background:#fff;cursor:pointer}
+
+  .previews{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+  .pv{flex:none}
+  .pv .cap{font-size:13px;font-weight:650;color:var(--ink-2);margin:0 0 6px}
+  .screen{position:relative;overflow:hidden;border-radius:12px;background:#111;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  .screen.wide{width:560px;aspect-ratio:16/9}
+  .screen.tall{height:315px;aspect-ratio:9/16}
+  @media (max-width:860px){.screen.wide{width:min(560px,82vw)}}
+  .shorts-ui{position:absolute;right:6%;bottom:12%;display:flex;flex-direction:column;gap:9px}
+  .shorts-ui i{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22)}
+  .shorts-bottom{position:absolute;left:6%;right:26%;bottom:4%}
+  .shorts-bottom i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.22);margin-top:5px}
+  .screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:transparent;pointer-events:none}
+
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:860px){.links{grid-template-columns:1fr}}
+  .lk{border:1px solid var(--line);border-radius:14px;padding:16px}
+  .lk h3{margin:0 0 2px;font-size:16px}
+  .lk p{margin:0 0 10px;color:var(--ink-3);font-size:13.5px}
+  .urlbox{display:flex;gap:8px}
+  .urlbox input{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;color:var(--ink-2);background:var(--soft)}
+  .size{margin-top:10px;font-size:13.5px;color:var(--ink-2)}
+  .size b{color:var(--ink)}
+  .locked{opacity:.45;pointer-events:none;filter:grayscale(1)}
+  .subs-off .subsOnly{display:none!important}
+  .viewers-off .viewersOnly{display:none!important}
+  .kind-bar .cardsOnly{display:none!important}
+  .kind-cards .barOnly{display:none!important}
+  .seg.big button{height:auto;min-height:36px;padding:7px 14px;text-align:left;flex-direction:column;align-items:flex-start;gap:0}
+  .seg.big small{font-weight:400;color:var(--ink-3);font-size:12.5px}
+
+  /* a simple drawing of your stream, measured from your recent lives */
+  .lay{position:absolute;inset:0;background:#050507}
+  .lay .game{position:absolute;left:0;right:0;background:
+      radial-gradient(60% 70% at 75% 35%, rgba(255,140,60,.55), transparent 70%),
+      radial-gradient(55% 60% at 20% 80%, rgba(90,80,255,.55), transparent 70%),
+      linear-gradient(160deg,#1c1631,#0d1020 60%,#160c18)}
+  .lay .cam{position:absolute;left:0;right:0;background:linear-gradient(180deg,#24201d,#3e3129)}
+  .lay .hud{position:absolute;border-radius:3px;background:rgba(255,255,255,.17)}
+  .lay .tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.2);font-weight:800;letter-spacing:.25em;font-size:15px;white-space:nowrap}
+  .tall .lay .tag{font-size:10px;letter-spacing:.18em}
+  input:disabled{background:var(--soft);color:var(--ink-3)}
+  .copied{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
+  .obs{margin-top:20px}
+  kbd{font:inherit;font-weight:650;background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px}
+  footer{color:var(--ink-3);font-size:13px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg></div>
+  <div>
+    <h1>LikesA: likes, subscribers and live viewers for OBS</h1>
+    <p>Set it up once. Every time you go live, long or short, your likes, live viewers and subscribers show up by themselves.</p>
+  </div>
+</header>
+
+<!-- STEP 1 -->
+<section class="step" id="s1">
+  <h2><span class="n">1</span>Get your free YouTube key</h2>
+  <p class="lead">You do this only once. It takes about 5 minutes. Any Google account works.</p>
+  <div class="body">
+    <details id="keyHelp" open>
+      <summary>Show me how</summary>
+      <ol class="howto">
+        <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud: New project</a>. Sign in if asked. Type the name <b>LikesA</b> and click <b>Create</b>.</li>
+        <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a>. Check that <b>LikesA</b> is picked at the top of the page, then click <b>Enable</b>.</li>
+        <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>. Click <b>+ Create credentials</b> and then <b>API key</b>. A key appears. Copy it.</li>
+        <li>Good to do: click the key's name. Under <b>API restrictions</b> pick <b>Restrict key</b>, tick <b>YouTube Data API v3</b>, and click <b>Save</b>. Leave <b>Application restrictions</b> on <b>None</b>, or the counter can't use the key.</li>
+      </ol>
+      <div class="note">It's free. You don't need a card. Google gives each key 10,000 units a day, and LikesA uses about 360 an hour while you're live (likes, live viewers and subscribers together; viewers come in the same answer as likes, so they cost nothing extra). Keep the key to yourself; it's saved only on this computer.</div>
+    </details>
+  </div>
+</section>
+
+<!-- STEP 2 -->
+<section class="step" id="s2">
+  <h2><span class="n">2</span>Your channel and key</h2>
+  <p class="lead">Paste them here and click Check. LikesA uses them to find your live streams.</p>
+  <div class="body">
+    <div class="fields">
+      <div>
+        <label class="f" for="chIn">Your YouTube channel <span class="hint">(link or @name)</span></label>
+        <input type="text" id="chIn" placeholder="https://www.youtube.com/@yourname" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="f" for="keyIn">Your API key <span class="hint">(from step 1)</span></label>
+        <div class="row">
+          <input type="password" id="keyIn" placeholder="AIza..." autocomplete="off" spellcheck="false">
+          <button class="ghost eye" id="eye" title="Show or hide the key" type="button"><svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="checkBtn" type="button">Check</button>
+      <span class="hint" id="checkHint"></span>
+    </div>
+    <div class="result" id="result"></div>
+  </div>
+</section>
+
+<!-- STEP 3 -->
+<section class="step" id="s3">
+  <h2><span class="n">3</span>Pick a look</h2>
+  <p class="lead">The pictures below use pretend numbers on a simple drawing of your stream. You can come back and change this any time.</p>
+  <div class="body">
+    <div class="look">
+      <div style="grid-column:1/-1">
+        <div class="f">What to show on stream</div>
+        <div class="seg big" id="kindSeg">
+          <button data-v="bar" type="button">Slim bar (best)<small>All three numbers on one small line, out of the game's way</small></button>
+          <button data-v="cards" type="button">Big cards<small>One bigger box for each number</small></button>
+        </div>
+      </div>
+      <div>
+        <div class="f">Style</div>
+        <div class="seg" id="themeSeg">
+          <button data-v="yt" type="button"><span class="sw" style="background:radial-gradient(circle,#ff0033 38%,#16161b 42%)"></span>YouTube</button>
+          <button data-v="dark" type="button"><span class="sw" style="background:#16161b"></span>Dark</button>
+          <button data-v="light" type="button"><span class="sw" style="background:#fff"></span>Light</button>
+          <button data-v="red" type="button"><span class="sw" style="background:#ff0033"></span>Red</button>
+          <button data-v="clean" type="button"><span class="sw" style="background:linear-gradient(135deg,#fff 50%,#16161b 50%)"></span>No box</button>
+        </div>
+      </div>
+      <div class="cardsOnly">
+        <div class="f">Shape</div>
+        <div class="seg" id="layoutSeg">
+          <button data-v="row" type="button">Side by side</button>
+          <button data-v="stack" type="button">Stacked</button>
+        </div>
+      </div>
+      <div class="cardsOnly">
+        <label class="f" for="goalSel">Like goal <span class="hint">(a small number or a bar)</span></label>
+        <div class="row">
+          <select id="goalSel">
+            <option value="">No goal</option>
+            <option value="auto">Automatic (10, 25, 50, 100, 250, 500, 1,000 ...)</option>
+            <option value="fixed">My own number</option>
+          </select>
+          <input type="number" id="goalNum" min="1" step="1" value="500" style="width:120px;flex:none" hidden>
+        </div>
+      </div>
+      <div>
+        <div class="f">Live viewers counter <span class="hint">(people watching right now)</span></div>
+        <div class="seg" id="viewersSeg">
+          <button data-v="on" type="button">Show it</button>
+          <button data-v="off" type="button">Don't show</button>
+        </div>
+      </div>
+      <div>
+        <div class="f">Subscriber counter</div>
+        <div class="seg" id="subsSeg">
+          <button data-v="on" type="button">Show it</button>
+          <button data-v="off" type="button">Don't show</button>
+        </div>
+      </div>
+      <div class="subsOnly cardsOnly">
+        <label class="f" for="subsGoalSel">Subscriber goal</label>
+        <div class="row">
+          <select id="subsGoalSel">
+            <option value="">No goal</option>
+            <option value="auto">Automatic (next round number: 61,700 → 70,000)</option>
+            <option value="fixed">My own number</option>
+          </select>
+          <input type="number" id="subsGoalNum" min="1" step="1" value="1000" style="width:120px;flex:none" hidden>
+        </div>
+      </div>
+      <div class="cardsOnly">
+        <label class="f" for="labelIn">Words under the numbers <span class="hint" id="labelHint"></span></label>
+        <div class="row">
+          <input type="text" id="labelIn" value="Likes" maxlength="24" title="Under the likes">
+          <input type="text" id="viewersLabelIn" class="viewersOnly" value="Watching" maxlength="24" title="Under the live viewers">
+          <input type="text" id="subsLabelIn" class="subsOnly" value="Subscribers" maxlength="24" title="Under the subscribers">
+        </div>
+      </div>
+      <div>
+        <label class="f" for="colorIn">Main colour</label>
+        <div class="row">
+          <input type="color" id="colorIn" value="#ff0033" title="Main colour">
+          <button class="ghost" id="colorReset" type="button" title="Back to YouTube red">Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="note subsOnly" style="margin:-6px 0 18px">YouTube only shares a rounded subscriber number. 61,734 shows as 61,700, so the subscriber counter moves in steps (61,700 → 61,800). The like counter is exact.</div>
+
+    <div class="previews">
+      <div class="pv">
+        <p class="cap">Long stream (16:9)</p>
+        <div class="screen wide" id="pvWide">
+          <div class="lay"><div class="game" style="top:9.26%;bottom:9.63%"><div class="hud" style="left:1.4%;top:4%;width:7.5%;height:16%"></div><div class="hud" style="right:1.4%;bottom:5%;width:14%;height:23%"></div><span class="tag">YOUR GAME</span></div></div>
+          <iframe id="ifWideBar" title="Long stream bar preview"></iframe><iframe id="ifWide" title="Long stream preview"></iframe><iframe id="ifWideViewers" title="Long stream viewers preview"></iframe><iframe id="ifWideSubs" title="Long stream subscribers preview"></iframe></div>
+      </div>
+      <div class="pv">
+        <p class="cap">Short stream (9:16)</p>
+        <div class="screen tall" id="pvTall">
+          <div class="lay"><div class="game" style="top:6.67%;bottom:53.9%"><span class="tag">YOUR GAME</span></div><div class="cam" style="top:46.1%;bottom:12%"><span class="tag">HAND CAM</span></div></div>
+          <div class="shorts-ui"><i></i><i></i><i></i><i></i></div>
+          <div class="shorts-bottom"><i style="width:55%"></i><i style="width:80%"></i></div>
+          <iframe id="ifTallBar" title="Short stream bar preview"></iframe><iframe id="ifTall" title="Short stream preview"></iframe><iframe id="ifTallViewers" title="Short stream viewers preview"></iframe><iframe id="ifTallSubs" title="Short stream subscribers preview"></iframe></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STEP 4 -->
+<section class="step" id="s4">
+  <h2><span class="n">4</span>Add it to OBS</h2>
+  <p class="lead" id="s4lead">Finish step 2 first. Your links will appear here.</p>
+  <div class="body" id="s4body">
+    <div class="links">
+      <div class="lk barOnly">
+        <h3>Bar link for your LONG stream</h3>
+        <p>For your wide (16:9) scenes. It sits in the black strip above your game.</p>
+        <div class="urlbox"><input type="text" id="urlBarLong" readonly><button class="primary" data-copy="urlBarLong" type="button">Copy</button></div>
+        <div class="size">Browser size: <b>Width <span data-bar="w"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="longX"></span></b> and <b><span data-bar="longY"></span></b> (top left)</div>
+      </div>
+      <div class="lk barOnly">
+        <h3>Bar link for your SHORT stream</h3>
+        <p>For your tall (9:16) scenes. It sits right under your game, above the hand cam.</p>
+        <div class="urlbox"><input type="text" id="urlBarShort" readonly><button class="primary" data-copy="urlBarShort" type="button">Copy</button></div>
+        <div class="size">Browser size: <b>Width <span data-bar="w"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b> (middle, under the game)</div>
+      </div>
+      <div class="lk cardsOnly">
+        <h3>Link for your LONG stream</h3>
+        <p>For your normal wide (16:9) scenes.</p>
+        <div class="urlbox"><input type="text" id="urlLong" readonly><button class="primary" data-copy="urlLong" type="button">Copy</button></div>
+        <div class="size">Browser size in OBS: <b>Width <span class="w">800</span></b> and <b>Height <span class="h">260</span></b></div>
+      </div>
+      <div class="lk cardsOnly">
+        <h3>Link for your SHORT stream</h3>
+        <p>For your tall (9:16) scenes.</p>
+        <div class="urlbox"><input type="text" id="urlShort" readonly><button class="primary" data-copy="urlShort" type="button">Copy</button></div>
+        <div class="size">Browser size in OBS: <b>Width <span class="w">800</span></b> and <b>Height <span class="h">260</span></b></div>
+      </div>
+      <div class="lk viewersOnly cardsOnly">
+        <h3>Viewers link for your LONG stream</h3>
+        <p>How many people are watching right now. For your wide (16:9) scenes.</p>
+        <div class="urlbox"><input type="text" id="urlViewersLong" readonly><button class="primary" data-copy="urlViewersLong" type="button">Copy</button></div>
+        <div class="size">Browser size in OBS: <b>Width <span class="w">800</span></b> and <b>Height <span class="h">260</span></b></div>
+      </div>
+      <div class="lk viewersOnly cardsOnly">
+        <h3>Viewers link for your SHORT stream</h3>
+        <p>How many people are watching right now. For your tall (9:16) scenes.</p>
+        <div class="urlbox"><input type="text" id="urlViewersShort" readonly><button class="primary" data-copy="urlViewersShort" type="button">Copy</button></div>
+        <div class="size">Browser size in OBS: <b>Width <span class="w">800</span></b> and <b>Height <span class="h">260</span></b></div>
+      </div>
+      <div class="lk subsOnly cardsOnly" style="grid-column:1/-1">
+        <h3>Link for your SUBSCRIBERS</h3>
+        <p>One link for both long and short scenes. It shows all the time, not only when you're live.</p>
+        <div class="urlbox"><input type="text" id="urlSubs" readonly><button class="primary" data-copy="urlSubs" type="button">Copy</button></div>
+        <div class="size">Browser size in OBS: <b>Width <span class="w">800</span></b> and <b>Height <span class="h">260</span></b></div>
+      </div>
+    </div>
+
+    <div class="obs">
+      <ol class="howto barOnly">
+        <li>In OBS, click the scene you use for <b>long</b> streams.</li>
+        <li>In the <b>Sources</b> box click <kbd>+</kbd>, pick <b>Browser</b>, name it <b>LikesA Bar</b>, and click <b>OK</b>.</li>
+        <li>Untick <b>Local file</b>. Paste the <b>long</b> bar link into <b>URL</b>. Set <b>Width</b> to <span data-bar="w"></span> and <b>Height</b> to <span data-bar="h"></span>. Click <b>OK</b>.</li>
+        <li>Put it in its spot: right-click <b>LikesA Bar</b>, choose <b>Transform</b>, then <b>Edit Transform</b> (or press <kbd>Ctrl</kbd>+<kbd>E</kbd>). Set <b>Position</b> to <b><span data-bar="longX"></span></b> in the first box and <b><span data-bar="longY"></span></b> in the second. Close the window.</li>
+        <li>Do the same in your <b>short</b> (tall) scene with the <b>short</b> bar link, at <b>Position</b> <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b>.</li>
+        <li>Old like or subscriber numbers still in your scenes? Delete them, so nothing shows twice.</li>
+      </ol>
+      <div class="note barOnly"><b>Why these spots?</b> In your recent long lives the game fills the whole width, with an empty black strip above and below it. The bar sits in the top strip, so it never covers the game, the map or your hand cam. In your short lives it sits right under the game, away from YouTube's buttons on the right and the chat at the bottom. Likes and viewers show only while you're live. Subscribers show all the time. (People who zoom your long stream to fill their phone screen won't see the black strip, so the bar stays out of their way too.)</div>
+      <ol class="howto cardsOnly">
+        <li>In OBS, click the scene you use for <b>long</b> streams.</li>
+        <li>In the <b>Sources</b> box click <kbd>+</kbd>, pick <b>Browser</b>, name it <b>Like Counter</b>, and click <b>OK</b>.</li>
+        <li>Untick <b>Local file</b>. Paste the <b>long</b> link into <b>URL</b>. Set <b>Width</b> and <b>Height</b> to the sizes above. Click <b>OK</b>.</li>
+        <li>You'll see a small "Ready" note for a minute. It only appears when you're not live. Drag the counter where you like and pull its corners to resize.</li>
+        <li>Have more scenes? Right-click <b>Like Counter</b> and choose <b>Copy</b>. Go to another scene, right-click in Sources and choose <b>Paste (Reference)</b>.</li>
+        <li>Do the same in your <b>short</b> (tall) scene, with the <b>short</b> link. Keep it near the top: on phones, YouTube's buttons cover the right side and the bottom.</li>
+        <li class="viewersOnly">For live viewers, add one more <b>Browser</b> source named <b>Viewer Counter</b> with the <b>viewers LONG</b> link and the same size. In your short (tall) scene, do the same with the <b>viewers SHORT</b> link.</li>
+        <li class="subsOnly">For subscribers, add one more <b>Browser</b> source named <b>Sub Counter</b> with the <b>subscriber</b> link and the same size. Then use <b>Copy</b> and <b>Paste (Reference)</b> to put it in your other scenes, long and short.</li>
+      </ol>
+      <div class="note cardsOnly"><b>That's all.</b> From now on, each time you go live LikesA finds your stream and shows its likes, usually within half a minute. Before and after the stream it stays hidden. If your long and short streams are live at the same time, each one shows its own likes. It works for <b>Public</b> streams. A key can't see Unlisted or Private streams.<span class="viewersOnly"> The viewer counter shows how many people are watching right now, also only while you're live.</span><span class="subsOnly"> The subscriber counter shows all the time and updates about once a minute while you're live.</span></div>
+      <p class="hint" style="margin-top:12px">Want to check a link? <a href="#" id="testLink" target="_blank" rel="noopener">Open the long link in your browser</a>. It should say "Ready"<span class="barOnly"> or show your subscribers</span>.</p>
+    </div>
+  </div>
+</section>
+
+<footer>LikesA runs only on your computer. It reads your public like and subscriber counts from YouTube's official API.</footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const STORE = 'likesa:setup';
+const SIZES = { row: [800, 260], stack: [420, 520] };
+const base = location.href.split(/[?#]/)[0].replace(/[^/\\]*$/, '') + 'likes.html';
+const barBase = base.replace(/likes\.html$/, 'bar.html');
+// the slim bar: Browser size, and where it goes (measured from your recent lives:
+// long = black strip above the game, 0-100 of 1080; short = right under the game, which ends near 885 of 1920)
+const BAR = { w: 640, h: 72, long: { x: 20, y: 14, align: 'left' }, short: { x: 220, y: 896, align: 'center' } };
+
+let st = Object.assign({ chIn: '', key: '', ch: '', chName: '', kind: 'bar', theme: 'yt', layout: 'row', goal: '', goalNum: 500, label: 'Likes', color: '#ff0033',
+    subs: 'on', subsGoal: 'auto', subsGoalNum: 1000, subsLabel: 'Subscribers', viewers: 'on', viewersLabel: 'Watching' },
+  (() => { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {} };
+
+/* ---- fill the form ---- */
+$('chIn').value = st.chIn;
+$('keyIn').value = st.key;
+$('labelIn').value = st.label;
+$('subsLabelIn').value = st.subsLabel;
+$('viewersLabelIn').value = st.viewersLabel;
+$('colorIn').value = st.color;
+$('goalSel').value = st.goal === '' || st.goal === 'auto' ? st.goal : 'fixed';
+$('goalNum').value = st.goalNum;
+$('goalNum').hidden = $('goalSel').value !== 'fixed';
+$('subsGoalSel').value = st.subsGoal === '' || st.subsGoal === 'auto' ? st.subsGoal : 'fixed';
+$('subsGoalNum').value = st.subsGoalNum;
+$('subsGoalNum').hidden = $('subsGoalSel').value !== 'fixed';
+if (st.key) $('keyHelp').open = false;
+
+function seg(id, keyName) {
+  const box = $(id);
+  const paint = () => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st[keyName]));
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[keyName] = b.dataset.v; paint(); changed(); });
+  paint();
+}
+seg('kindSeg', 'kind');
+seg('themeSeg', 'theme');
+seg('layoutSeg', 'layout');
+seg('subsSeg', 'subs');
+seg('viewersSeg', 'viewers');
+
+$('eye').onclick = () => { const k = $('keyIn'); k.type = k.type === 'password' ? 'text' : 'password'; };
+$('goalSel').onchange = () => { $('goalNum').hidden = $('goalSel').value !== 'fixed'; changed(); };
+$('goalNum').oninput = changed;
+$('subsGoalSel').onchange = () => { $('subsGoalNum').hidden = $('subsGoalSel').value !== 'fixed'; changed(); };
+$('subsGoalNum').oninput = changed;
+$('labelIn').oninput = changed;
+$('subsLabelIn').oninput = changed;
+$('viewersLabelIn').oninput = changed;
+$('colorIn').oninput = changed;
+$('colorReset').onclick = () => { $('colorIn').value = '#ff0033'; changed(); };
+['chIn', 'keyIn'].forEach(id => $(id).addEventListener('input', () => {
+  // channel or key changed: need a new check before the links are right
+  st.ch = ''; st.chName = ''; st.chIn = $('chIn').value.trim(); st.key = $('keyIn').value.trim();
+  $('result').className = 'result'; save(); renderLinks();
+}));
+
+function readLook() {
+  st.goal = $('goalSel').value;
+  st.goalNum = Math.max(1, parseInt($('goalNum').value, 10) || 500);
+  st.subsGoal = $('subsGoalSel').value;
+  st.subsGoalNum = Math.max(1, parseInt($('subsGoalNum').value, 10) || 1000);
+  st.label = $('labelIn').value;
+  st.subsLabel = $('subsLabelIn').value;
+  st.viewersLabel = $('viewersLabelIn').value;
+  st.color = $('colorIn').value;
+}
+
+/* the look part of a link; kind = 'likes', 'viewers' or 'subs' */
+function lookParams(kind) {
+  const subs = kind === 'subs', viewers = kind === 'viewers';
+  const p = { theme: st.theme, layout: st.layout };
+  const lab = subs ? st.subsLabel : viewers ? st.viewersLabel : st.label;
+  if (lab !== (subs ? 'Subscribers' : viewers ? 'Watching' : 'Likes')) p.label = lab;
+  const g = viewers ? '' : subs ? st.subsGoal : st.goal;   // viewers go up and down, so no goal
+  if (g === 'auto') p.goal = 'auto';
+  else if (g === 'fixed') p.goal = String(subs ? st.subsGoalNum : st.goalNum);
+  if (st.color.toLowerCase() !== '#ff0033') p.color = st.color.replace('#', '');
+  return p;
+}
+
+/* a counter link: settings after "?", the key after "#".
+   Browsers never send the "#" part to the web server, so the key only ever goes to Google. */
+function url(file, p) {
+  const key = p.key;
+  delete p.key;
+  return file + '?' + new URLSearchParams(p).toString() + (key ? '#key=' + encodeURIComponent(key) : '');
+}
+function link(which, extra) {
+  return url(base, Object.assign({}, extra, { for: which }, lookParams('likes')));
+}
+function viewersLink(which, extra) {
+  return url(base, Object.assign({}, extra, { count: 'viewers', for: which }, lookParams('viewers')));
+}
+function barLink(which, extra) {
+  const show = ['likes'].concat(st.viewers !== 'off' ? ['viewers'] : [], st.subs !== 'off' ? ['subs'] : []);
+  const p = Object.assign({}, extra, { for: which, align: BAR[which].align, theme: st.theme });
+  if (show.length < 3) p.show = show.join(',');
+  if (st.color.toLowerCase() !== '#ff0033') p.color = st.color.replace('#', '');
+  return url(barBase, p);
+}
+document.querySelectorAll('[data-bar]').forEach(e => {
+  e.textContent = { w: BAR.w, h: BAR.h, longX: BAR.long.x, longY: BAR.long.y, shortX: BAR.short.x, shortY: BAR.short.y }[e.dataset.bar];
+});
+function subsLink(extra) {
+  return url(base, Object.assign({}, extra, { count: 'subs' }, lookParams('subs')));
+}
+
+/* show or hide the subscriber parts; the YouTube style has no words under the numbers */
+function paintForm() {
+  document.body.classList.toggle('subs-off', st.subs === 'off');
+  document.body.classList.toggle('viewers-off', st.viewers === 'off');
+  document.body.classList.toggle('kind-bar', st.kind !== 'cards');
+  document.body.classList.toggle('kind-cards', st.kind === 'cards');
+  const noWords = st.theme === 'yt';
+  $('labelIn').disabled = $('subsLabelIn').disabled = $('viewersLabelIn').disabled = noWords;
+  $('labelHint').textContent = noWords ? '(the YouTube style shows no words)' : '';
+}
+
+/* ---- previews (pretend numbers) ---- */
+let pvTimer = 0;
+function renderPreviews() {
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(() => {
+    const [w, h] = SIZES[st.layout];
+    const stack = st.layout === 'stack';
+    const isBar = st.kind !== 'cards';
+    // where each counter sits on the 1920x1080 and 1080x1920 canvases (pretend positions):
+    // likes first, then viewers, then subscribers, each in the next free spot
+    const wideSpots = stack ? [[40, 40], [480, 40], [920, 40]] : [[40, 40], [40, 230], [40, 420]];
+    const tallSpots = stack ? [[50, 170], [490, 170], [270, 690]] : [[140, 170], [140, 400], [140, 630]];
+    const demo = { demo: '2', preview: '1' };
+    const counters = [
+      { on: true, wide: $('ifWide'), tall: $('ifTall'), src: f => link(f, demo) },
+      { on: st.viewers !== 'off', wide: $('ifWideViewers'), tall: $('ifTallViewers'), src: f => viewersLink(f, demo) },
+      { on: st.subs !== 'off', wide: $('ifWideSubs'), tall: $('ifTallSubs'), src: () => subsLink({ demo: '1', preview: '1' }) }
+    ];
+    const setups = [];
+    let n = 0;
+    counters.forEach(c => {
+      const spot = n;
+      if (c.on) n++;
+      setups.push({ frame: $('pvWide'), ifr: c.wide, canvas: [1920, 1080], pos: wideSpots[spot], off: !c.on || isBar, src: () => c.src('long') });
+      setups.push({ frame: $('pvTall'), ifr: c.tall, canvas: [1080, 1920], pos: tallSpots[spot], off: !c.on || isBar, src: () => c.src('short') });
+    });
+    // the slim bar: one per canvas, at its spot
+    ['long', 'short'].forEach(f => setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideBar' : 'ifTallBar'),
+      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [BAR[f].x, BAR[f].y], size: [BAR.w, BAR.h], off: !isBar, src: () => barLink(f, demo) }));
+    setups.forEach(s => {
+      [s.ifr.width, s.ifr.height] = s.size || [w, h];
+      s.ifr.hidden = s.off;
+      if (s.ifr.hidden) { s.ifr.removeAttribute('src'); s.place = () => {}; return; }
+      s.ifr.src = s.src();
+      s.place = () => {
+        const k = s.frame.clientWidth / s.canvas[0];
+        s.ifr.style.transform = `translate(${s.pos[0] * k}px, ${s.pos[1] * k}px) scale(${k})`;
+      };
+      s.place();
+    });
+    window.onresize = () => setups.forEach(s => s.place());
+  }, 150);
+}
+
+/* ---- the two OBS links ---- */
+function renderLinks() {
+  const ready = !!(st.ch && st.key);
+  $('s4body').classList.toggle('locked', !ready);
+  $('s4lead').textContent = ready
+    ? 'Copy each link into a Browser source in OBS. You only do this once.'
+    : 'Finish step 2 first. Your links will appear here.';
+  const auth = { key: st.key, ch: st.ch };
+  $('urlLong').value = ready ? link('long', auth) : '';
+  $('urlShort').value = ready ? link('short', auth) : '';
+  $('urlViewersLong').value = ready ? viewersLink('long', auth) : '';
+  $('urlViewersShort').value = ready ? viewersLink('short', auth) : '';
+  $('urlSubs').value = ready ? subsLink(auth) : '';
+  $('urlBarLong').value = ready ? barLink('long', auth) : '';
+  $('urlBarShort').value = ready ? barLink('short', auth) : '';
+  $('testLink').href = ready ? (st.kind !== 'cards' ? barLink('long', auth) : link('long', auth)) : '#';
+  const [w, h] = SIZES[st.layout];
+  document.querySelectorAll('.size .w').forEach(e => e.textContent = w);
+  document.querySelectorAll('.size .h').forEach(e => e.textContent = h);
+  $('s2').classList.toggle('done', ready);
+  $('s1').classList.toggle('done', ready);
+}
+
+function changed() { readLook(); save(); paintForm(); renderPreviews(); renderLinks(); }
+
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+  const inp = $(b.dataset.copy);
+  if (!inp.value) return;
+  try { await navigator.clipboard.writeText(inp.value); }
+  catch (e) { inp.select(); document.execCommand('copy'); }
+  b.textContent = 'Copied';
+  b.classList.add('copied');
+  setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('copied'); }, 1600);
+});
+
+/* ---- step 2: check channel + key with YouTube ---- */
+async function api(path, q, key) {
+  const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
+  Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
+  u.searchParams.set('key', key);
+  let r;
+  try { r = await fetch(u.href, { cache: 'no-store' }); }
+  catch (e) { throw new Error('Could not reach YouTube. Check your internet and try again.'); }
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) {
+    const E = j.error || {}, all = JSON.stringify(E);
+    if (/API_KEY_INVALID|API key not valid/i.test(all)) throw new Error('YouTube says this API key is not valid. Copy it again from Google Cloud (step 1).');
+    if (/SERVICE_DISABLED|accessNotConfigured|has not been used|is disabled/i.test(all)) throw new Error('The key works, but "YouTube Data API v3" is not turned on for it. Do step 1, part 2 (click Enable), wait a minute, and try again.');
+    if (/referer|REFERRER/i.test(all)) throw new Error('The key is limited to websites. In Google Cloud, open the key and set "Application restrictions" to None.');
+    if (/API_KEY_SERVICE_BLOCKED|blocked/i.test(all)) throw new Error('The key is not allowed to use YouTube. Open the key in Google Cloud and tick "YouTube Data API v3" under API restrictions.');
+    if (/quota/i.test(all)) throw new Error('This key used up today\'s free YouTube limit. It resets at midnight US Pacific time.');
+    throw new Error('YouTube said: ' + (E.message || ('error ' + r.status)));
+  }
+  return j;
+}
+
+function parseChannel(s) {
+  s = s.trim();
+  try { s = decodeURIComponent(s); } catch (e) {}
+  let m;
+  if ((m = s.match(/(UC[0-9A-Za-z_-]{22})/))) return { id: m[1] };
+  if ((m = s.match(/@([^/?#\s]+)/))) return { forHandle: '@' + m[1] };
+  if ((m = s.match(/youtube\.com\/user\/([^/?#\s]+)/i))) return { forUsername: m[1] };
+  if ((m = s.match(/youtube\.com\/c\/([^/?#\s]+)/i))) return { forHandle: '@' + m[1] };
+  if (/^[^\s/?#]{3,}$/.test(s)) return { forHandle: '@' + s };
+  return null;
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n).toLocaleString('en-US');
+
+$('checkBtn').onclick = async () => {
+  const out = $('result'), btn = $('checkBtn');
+  const chText = $('chIn').value.trim(), key = $('keyIn').value.trim();
+  const fail = msg => { out.className = 'result show bad'; out.innerHTML = esc(msg); };
+  if (!chText) return fail('Paste your channel link first, for example https://www.youtube.com/@yourname');
+  if (!key) return fail('Paste your API key first (step 1).');
+  const who = parseChannel(chText);
+  if (!who) return fail('That doesn\'t look like a channel link. Open your channel on YouTube and copy the address from the top of the browser.');
+  btn.disabled = true; btn.textContent = 'Checking...';
+  try {
+    const cj = await api('channels', Object.assign({ part: 'snippet,contentDetails,statistics' }, who), key);
+    const c = (cj.items || [])[0];
+    if (!c) throw new Error('YouTube could not find that channel. Open your channel page and copy the link from the address bar.');
+    const uploads = (c.contentDetails && c.contentDetails.relatedPlaylists && c.contentDetails.relatedPlaylists.uploads) || ('UU' + c.id.slice(2));
+    const pl = await api('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: 20 }, key).catch(() => ({ items: [] }));
+    const ids = (pl.items || []).map(i => i.contentDetails.videoId);
+    let vids = [];
+    if (ids.length) vids = (await api('videos', { part: 'snippet,statistics,player,liveStreamingDetails', id: ids.join(','), maxHeight: 720 }, key)).items || [];
+    const lives = vids.filter(v => v.snippet.liveBroadcastContent === 'live');
+    const latest = vids.find(v => v.snippet.liveBroadcastContent === 'none');
+
+    st.chIn = chText; st.key = key; st.ch = c.id; st.chName = c.snippet.title; save();
+    const thumb = c.snippet.thumbnails && (c.snippet.thumbnails.default || {}).url;
+    const subs = c.statistics && !c.statistics.hiddenSubscriberCount ? fmt(c.statistics.subscriberCount) + ' subscribers' : '';
+    let lines = '<li>Your key works.</li>';
+    if (c.statistics && c.statistics.hiddenSubscriberCount) lines += '<li>Your subscriber count is hidden on YouTube, so the subscriber counter will stay empty. You can show it again in YouTube Studio settings.</li>';
+    if (lives.length) {
+      lives.forEach(v => {
+        const w = +((v.player || {}).embedWidth), h = +((v.player || {}).embedHeight);
+        const kind = w && h ? (h > w ? 'short' : 'long') : 'live';
+        const likes = v.statistics.likeCount == null ? 'likes are hidden on this stream' : fmt(v.statistics.likeCount) + ' likes';
+        const watching = fmt(+((v.liveStreamingDetails || {}).concurrentViewers || 0)) + ' watching';
+        lines += `<li>You're <b>live now</b> (${kind}): "${esc(v.snippet.title)}" has <b>${likes}</b> and <b>${watching}</b>.</li>`;
+      });
+    } else if (latest) {
+      const likes = latest.statistics.likeCount == null ? 'hidden likes' : fmt(latest.statistics.likeCount) + ' likes';
+      lines += `<li>You're not live right now. Your newest video "${esc(latest.snippet.title)}" has <b>${likes}</b>, so LikesA can read your likes.</li>`;
+    } else {
+      lines += '<li>You\'re not live right now, and there are no public videos to test with yet. That\'s OK.</li>';
+    }
+    out.className = 'result show ok';
+    out.innerHTML = `<div class="chan">${thumb ? `<img src="${esc(thumb)}" alt="">` : ''}<div><b>${esc(c.snippet.title)}</b><div class="hint">${esc(subs)}</div></div></div><ul>${lines}</ul><div style="margin-top:8px">All good. Pick a look in step 3, then copy your links in step 4.</div>`;
+    $('keyHelp').open = false;
+    renderLinks();
+  } catch (e) {
+    st.ch = ''; save(); renderLinks();
+    fail(e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Check';
+  }
+};
+
+paintForm();
+renderPreviews();
+renderLinks();
+if (st.ch && st.chName) {
+  $('result').className = 'result show ok';
+  $('result').innerHTML = `<div class="chan"><div><b>${esc(st.chName)}</b><div class="hint">Checked before. Click Check again to test it now.</div></div></div>`;
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LikesA - Slim bar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  LikesA slim bar for OBS (Browser Source): likes, live viewers and subscribers on one small line.
+  Settings come from the link that setup.html makes:
+    key   = YouTube Data API key          ch    = channel ID (UC...)
+    show  = likes,viewers,subs            (any of them, comma separated; default: all three)
+    for   = long | short | any            theme = yt | dark | light | red | clean
+    align = left | center | right         (where the bar sits inside the Browser box)
+    color = accent colour, hex without #  demo  = 0 | 1 | 2 (fake numbers, for testing)
+    preview = 1 (always show messages, used by setup.html)
+  Likes and viewers show only while you're live. Subscribers show all the time.
+  It keeps its YouTube answers in the same place as likes.html, so running both costs no extra quota.
+-->
+<style>
+  :root{
+    --accent:#ff0033;
+    --bg:rgba(12,12,16,.62);
+    --edge:rgba(255,255,255,.1);
+    --text:#fff;
+    --icon:var(--accent);
+    --sep:rgba(255,255,255,.22);
+    --shadow:0 .1em .45em rgba(0,0,0,.25);
+    --pad:4px;
+    --sfs:14px;
+  }
+  .t-dark{ --icon:rgba(255,255,255,.8); }
+  .t-light{ --bg:rgba(255,255,255,.93); --edge:rgba(0,0,0,.06); --text:#141416; --sep:rgba(20,20,22,.16); --shadow:0 .1em .45em rgba(0,0,0,.18); }
+  .t-red{ --bg:var(--accent); --edge:rgba(255,255,255,.2); --icon:#fff; --sep:rgba(255,255,255,.4); }
+  .t-clean{ --bg:transparent; --edge:transparent; --shadow:none; --sep:rgba(255,255,255,.4); }
+
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  [hidden]{display:none!important}
+
+  #bar{position:absolute;top:50%;left:var(--pad);display:flex;align-items:center;box-sizing:border-box;
+    padding:.28em .62em;border-radius:.62em;background:var(--bg);border:.04em solid var(--edge);box-shadow:var(--shadow);
+    white-space:nowrap;transform:translateY(-50%);transition:opacity .5s ease}
+  .a-center #bar{left:50%;transform:translate(-50%,-50%)}
+  .a-right #bar{left:auto;right:var(--pad)}
+  #bar.off{opacity:0}
+  .t-clean #bar{padding-left:.1em;padding-right:.1em}
+  .t-clean .num{text-shadow:0 .05em .22em rgba(0,0,0,.8)}
+  .t-clean .ic svg{filter:drop-shadow(0 .04em .1em rgba(0,0,0,.7))}
+
+  .item{position:relative;display:flex;align-items:center;gap:.3em}
+  .item:not([hidden]) ~ .item:not([hidden]){margin-left:.5em;padding-left:.5em}
+  .item:not([hidden]) ~ .item:not([hidden])::before{content:"";position:absolute;left:0;top:50%;width:.06em;height:.8em;background:var(--sep);transform:translateY(-50%)}
+  .item.in{animation:fadein .5s ease}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  .ic{flex:none;width:.95em;height:.95em;display:grid;place-items:center}
+  .ic svg{width:100%;height:100%;fill:var(--icon)}
+  .ic.pop{animation:pop .45s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .num{line-height:1.2;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+
+  #status{position:fixed;top:50%;left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.55em;
+    padding:.38em .8em;border-radius:.7em;background:rgba(12,12,16,.9);color:#fff;font-size:var(--sfs);font-weight:600;line-height:1.25;
+    transform:translateY(-50%);transition:opacity .3s}
+  #status::before{content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:#2fd27a}
+  #status.bad::before{background:#ffb020}
+  #status.off{opacity:0}
+  .a-center #status{left:50%;transform:translate(-50%,-50%)}
+  .a-right #status{left:auto;right:var(--pad)}
+</style>
+</head>
+<body>
+<div id="bar" class="off">
+  <div class="item" id="likes" hidden title="Likes"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg></span><span class="num">0</span></div>
+  <div class="item" id="viewers" hidden title="Watching now"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span><span class="num">0</span></div>
+  <div class="item" id="subs" hidden title="Subscribers"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 5h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM10 8.8v6.4l5.6-3.2z"/></svg></span><span class="num">0</span></div>
+</div>
+<div id="status" class="off"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- settings from the link ---------- */
+// settings come after "?" and the key after "#" (browsers never send the "#" part to the web server)
+const P = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+const list = (P.get('show') || 'likes,viewers,subs').toLowerCase().split(/[\s,]+/);
+const WANT = { likes: list.includes('likes'), viewers: list.includes('viewers'), subs: list.includes('subs') };
+if (!WANT.likes && !WANT.viewers && !WANT.subs) WANT.likes = WANT.viewers = WANT.subs = true;
+const cfg = {
+  key: (P.get('key') || '').trim(),
+  ch: (P.get('ch') || '').trim(),
+  want: (P.get('for') || 'any').toLowerCase(),
+  theme: (P.get('theme') || 'yt').toLowerCase(),
+  align: (P.get('align') || 'left').toLowerCase(),
+  color: (P.get('color') || '').replace(/[^0-9a-f]/gi, ''),
+  demo: P.get('demo'),
+  preview: P.get('preview') === '1'
+};
+if (!['left', 'center', 'right'].includes(cfg.align)) cfg.align = 'left';
+if (!['yt', 'dark', 'light', 'red', 'clean'].includes(cfg.theme)) cfg.theme = 'yt';
+const DEMO = cfg.demo !== null;
+const inOBS = !!window.obsstudio;
+
+const root = document.documentElement;
+root.classList.add('t-' + cfg.theme, 'a-' + cfg.align);
+if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color)) root.style.setProperty('--accent', '#' + cfg.color);
+
+const $ = id => document.getElementById(id);
+const bar = $('bar'), statusEl = $('status');
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const digitsOf = n => String(Math.max(0, Math.round(n))).length;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const ITEMS = ['likes', 'viewers', 'subs'].map(name => {
+  const el = $(name);
+  return { name, el, ic: el.querySelector('.ic'), num: el.querySelector('.num'), id: null, value: 0, target: 0, raf: 0, fitDigits: 4 };
+});
+const item = name => ITEMS.find(i => i.name === name);
+
+/* ---------- fake YouTube for testing (demo=0/1/2) ---------- */
+const demo = {
+  t0: Date.now() - 20 * 60e3,
+  long: 1180 + Math.floor(Math.random() * 60),
+  short: 342 + Math.floor(Math.random() * 30),
+  subs: 61700,
+  vLong: 280 + Math.floor(Math.random() * 40),
+  vShort: 95 + Math.floor(Math.random() * 20),
+  grow() {
+    if (Math.random() < .6) this.long += 1 + Math.floor(Math.random() * (Math.random() < .2 ? 12 : 3));
+    if (Math.random() < .5) this.short += 1 + Math.floor(Math.random() * 3);
+    this.vLong = Math.max(1, this.vLong + Math.round((Math.random() - .42) * 14));
+    this.vShort = Math.max(1, this.vShort + Math.round((Math.random() - .45) * 6));
+  },
+  respond(path, q) {
+    if (path === 'playlistItems') return { items: ['dL', 'dS', 'old1', 'old2'].map(id => ({ contentDetails: { videoId: id } })) };
+    if (path === 'search') return { items: [] };
+    if (path === 'channels') {
+      if (Math.random() < .3) this.subs += 100;      // YouTube rounds big counts, so they move in steps
+      return { items: [{ id: cfg.ch || 'UCdemo', statistics: { subscriberCount: String(this.subs), hiddenSubscriberCount: false } }] };
+    }
+    if (path === 'videos') {
+      this.grow();
+      const start = new Date(this.t0).toISOString();
+      const mk = (id, title, live, likes, w, h, viewers) => ({ id, snippet: { title, liveBroadcastContent: live ? 'live' : 'none', publishedAt: start },
+        statistics: { likeCount: String(likes) }, liveStreamingDetails: live ? { actualStartTime: start, concurrentViewers: String(viewers) } : {}, player: { embedWidth: String(w), embedHeight: String(h) } });
+      const all = {
+        dL: mk('dL', 'Demo long stream', cfg.demo !== '0', this.long, 1280, 720, this.vLong),
+        dS: mk('dS', 'Demo short stream', cfg.demo === '2', this.short, 405, 720, this.vShort),
+        old1: mk('old1', 'Old video', false, 50, 1280, 720),
+        old2: mk('old2', 'Old video 2', false, 20, 1280, 720)
+      };
+      return { items: String(q.id).split(',').map(i => all[i]).filter(Boolean) };
+    }
+    return { items: [] };
+  }
+};
+
+/* ---------- YouTube Data API (same asks as likes.html) ---------- */
+async function yt(path, q) {
+  if (DEMO) { await sleep(120); return demo.respond(path, q); }
+  const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
+  Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
+  u.searchParams.set('key', cfg.key);
+  let r;
+  try { r = await fetch(u.href, { cache: 'no-store' }); }
+  catch (e) { const er = new Error('network'); er.reason = 'network'; throw er; }
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) {
+    const E = j.error || {};
+    const er = new Error(E.message || ('HTTP ' + r.status));
+    const reasons = [];
+    (E.errors || []).forEach(x => x.reason && reasons.push(x.reason));
+    (E.details || []).forEach(x => x.reason && reasons.push(x.reason));
+    if (E.status) reasons.push(E.status);
+    er.reason = reasons.join(' ');
+    throw er;
+  }
+  return j;
+}
+
+const uploadsId = () => 'UU' + cfg.ch.slice(2);
+
+async function scan() {
+  const j = await yt('playlistItems', { part: 'contentDetails', playlistId: uploadsId(), maxResults: 20 });
+  return (j.items || []).map(i => i.contentDetails && i.contentDetails.videoId).filter(Boolean);
+}
+
+function toVid(v) {
+  const s = v.snippet || {}, st = v.statistics || {}, ld = v.liveStreamingDetails || {}, pl = v.player || {};
+  const w = +pl.embedWidth, h = +pl.embedHeight;
+  let vertical = (w && h) ? h > w : null;
+  if (vertical === null && /#shorts?\b/i.test(s.title || '')) vertical = true;
+  return {
+    id: v.id,
+    live: s.liveBroadcastContent === 'live' && !ld.actualEndTime,
+    likes: st.likeCount == null ? null : Number(st.likeCount),
+    viewers: ld.concurrentViewers == null ? 0 : Number(ld.concurrentViewers),
+    vertical,
+    started: Date.parse(ld.actualStartTime || s.publishedAt || 0) || 0
+  };
+}
+
+async function read(ids) {
+  if (!ids.length) return [];
+  const j = await yt('videos', { part: 'snippet,statistics,liveStreamingDetails,player', id: ids.slice(0, 50).join(','), maxHeight: 720 });
+  return (j.items || []).map(toVid);
+}
+
+async function searchLive() {
+  const j = await yt('search', { part: 'id', channelId: cfg.ch, eventType: 'live', type: 'video', maxResults: 5 });
+  return (j.items || []).map(i => i.id && i.id.videoId).filter(Boolean);
+}
+
+async function askSubs(c, now) {
+  const next = { t: now, subs: null, hidden: false, okT: (c && c.okT) || 0, err: null };
+  try {
+    const j = await yt('channels', { part: 'statistics', id: cfg.ch });
+    const st = ((j.items || [])[0] || {}).statistics;
+    if (!st) { const er = new Error('Channel not found'); er.reason = 'notFound'; throw er; }
+    next.hidden = !!st.hiddenSubscriberCount;
+    next.subs = next.hidden || st.subscriberCount == null ? null : Number(st.subscriberCount);
+    next.okT = now;
+  } catch (e) {
+    next.err = { msg: e.message, reason: e.reason || '' };
+    if (c && c.subs != null && now - (c.okT || 0) < 30 * 60e3) next.subs = c.subs;
+  }
+  return next;
+}
+
+async function askLikes(c, now, m, force) {
+  const next = { t: now, scanT: (c && c.scanT) || 0, ids: (c && c.ids) || [], lives: [], liveT: (c && c.liveT) || 0, err: null };
+  try {
+    if (force || !next.ids.length || now - next.scanT >= m.scan) { next.ids = await scan(); next.scanT = now; }
+    const keep = ((c && c.lives) || []).map(l => l.id);
+    const ids = [...new Set([...keep, ...next.ids])];
+    let lives = (await read(ids)).filter(v => v.live);
+    if (!lives.length && wantSearch(now)) {
+      S.searches++; S.lastSearch = now;
+      const extra = (await searchLive()).filter(id => !ids.includes(id));
+      if (extra.length) {
+        lives = (await read(extra)).filter(v => v.live);
+        next.ids = [...extra, ...next.ids].slice(0, 50);
+      }
+    }
+    next.lives = lives.sort((a, b) => b.started - a.started);
+    if (next.lives.length) next.liveT = now;
+  } catch (e) {
+    next.err = { msg: e.message, reason: e.reason || '' };
+    if (c && c.lives && c.lives.length && now - (c.liveT || 0) < 5 * 60e3) next.lives = c.lives;
+  }
+  return next;
+}
+
+/* one live -> show it; long + short live together -> the long link follows the wide one, the short link the tall one */
+function choose(lives) {
+  if (!lives || !lives.length) return null;
+  if (lives.length === 1 || (cfg.want !== 'long' && cfg.want !== 'short')) return lives[0];
+  const wantTall = cfg.want === 'short';
+  const exact = lives.find(l => l.vertical === wantTall);
+  if (exact) return exact;
+  const other = lives.find(l => l.vertical === !wantTall);
+  return lives.find(l => l !== other) || lives[0];
+}
+
+/* ---------- two feeds (likes + viewers, and subscribers), shared with likes.html through localStorage ---------- */
+const S = { obsStreaming: null, obsRecording: null, streamStart: 0, searches: 0, lastSearch: 0, loadedAt: Date.now() };
+const ME = Math.random().toString(36).slice(2);
+function makeFeed(subs) {
+  const CK = 'likesa:v1:' + cfg.ch + (subs ? ':subs' : '');
+  return { subs, CK, LK: CK + ':lock', cache: null, timer: 0 };
+}
+const liveFeed = WANT.likes || WANT.viewers ? makeFeed(false) : null;
+const subsFeed = WANT.subs ? makeFeed(true) : null;
+const feeds = [liveFeed, subsFeed].filter(Boolean);
+
+function readCache(f) { try { return JSON.parse(localStorage.getItem(f.CK) || 'null'); } catch (e) { return null; } }
+function writeCache(f, c) { try { localStorage.setItem(f.CK, JSON.stringify(c)); } catch (e) {} }
+function lock(f) {
+  try {
+    const v = JSON.parse(localStorage.getItem(f.LK) || 'null');
+    if (v && v.who !== ME && Date.now() - v.t < 8000) return false;
+    localStorage.setItem(f.LK, JSON.stringify({ who: ME, t: Date.now() }));
+  } catch (e) {}
+  return true;
+}
+function unlock(f) {
+  try { const v = JSON.parse(localStorage.getItem(f.LK) || 'null'); if (v && v.who === ME) localStorage.removeItem(f.LK); } catch (e) {}
+}
+
+/* How often to ask YouTube. Free limit is 10,000 units a day; each ask costs 1 (search costs 100). */
+function pace(f, c) {
+  if (DEMO) return { tick: f.subs ? 3500 : 2500, scan: 10000 };
+  const why = c && c.err ? c.err.reason || '' : '';
+  if (/quota/i.test(why)) return { tick: 10 * 60e3, scan: 0 };
+  if (c && c.err) return { tick: 60e3, scan: 0 };
+  if (f.subs) return { tick: !inOBS || S.obsStreaming || S.obsRecording ? 60e3 : 300e3, scan: 0 };
+  if (c && c.lives && c.lives.length) return { tick: 12e3, scan: 60e3 };
+  if (S.obsStreaming) return { tick: Date.now() - S.streamStart < 5 * 60e3 ? 15e3 : 45e3, scan: 0 };
+  return { tick: inOBS ? 180e3 : 60e3, scan: 0 };
+}
+
+function wantSearch(now) {
+  return S.obsStreaming && now - S.streamStart > 60e3 && S.searches < 3 && now - S.lastSearch > 150e3;
+}
+
+async function tick(f, force) {
+  clearTimeout(f.timer);
+  const now = Date.now();
+  const c = DEMO ? f.cache : readCache(f);
+  const m = pace(f, c);
+  if (!force && c && now - c.t < m.tick - 1000) { apply(f, c); return plan(f, c); }
+  if (!DEMO && !lock(f)) { if (c && now - c.t < 60e3) apply(f, c); f.timer = setTimeout(() => tick(f, force), 2000); return; }
+  const next = f.subs ? await askSubs(c, now) : await askLikes(c, now, m, force);
+  if (!DEMO) { writeCache(f, next); unlock(f); }
+  apply(f, next);
+  plan(f, next);
+}
+
+function plan(f, c) {
+  const wait = Math.max(1000, pace(f, c).tick - (Date.now() - c.t));
+  f.timer = setTimeout(() => tick(f, false), wait + Math.random() * 800);
+}
+
+/* ---------- showing the numbers: quiet, no flying icons ---------- */
+function apply(f, c) {
+  f.cache = c;
+  const lc = liveFeed && liveFeed.cache, sc = subsFeed && subsFeed.cache;
+  const live = lc ? choose(lc.lives) : null;
+  setItem(item('likes'), WANT.likes && live ? live.likes : null, live && live.id);
+  setItem(item('viewers'), WANT.viewers && live ? live.viewers : null, live && live.id);
+  setItem(item('subs'), sc && sc.subs != null ? sc.subs : null, 'subs');
+  bar.classList.toggle('off', ITEMS.every(i => i.el.hidden));
+  status();
+}
+
+function setItem(it, n, id) {
+  if (n == null) { it.el.hidden = true; it.id = null; return; }
+  if (it.el.hidden || it.id !== id) {
+    // first time (or a new stream): just show the number, no counting
+    cancelAnimationFrame(it.raf);
+    it.id = id; it.value = it.target = n;
+    it.num.textContent = fmt(n);
+    it.el.hidden = false;
+    retrigger(it.el, 'in');
+    if (digitsOf(n) > it.fitDigits) fit();
+    return;
+  }
+  if (n === it.target) return;
+  const up = n > it.target;
+  countTo(it, n);
+  if (up && it.name !== 'viewers') retrigger(it.ic, 'pop');   // viewers go up and down all the time: no pop
+}
+
+function countTo(it, target) {
+  const from = it.value;
+  it.target = target;
+  cancelAnimationFrame(it.raf);
+  if (digitsOf(target) > it.fitDigits) fit();
+  const t0 = performance.now(), dur = 600;
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    it.value = Math.round(from + (target - from) * e);
+    it.num.textContent = fmt(it.value);
+    if (k < 1) it.raf = requestAnimationFrame(step);
+  };
+  it.raf = requestAnimationFrame(step);
+}
+
+function retrigger(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+/* ---------- size: fill the height of the Browser box (measured with every wanted number showing) ---------- */
+function fit() {
+  const W = innerWidth, H = innerHeight;
+  if (!W || !H) return;
+  const pad = Math.max(2, Math.round(Math.min(W, H) * 0.06));
+  root.style.setProperty('--pad', pad + 'px');
+  root.style.setProperty('--sfs', Math.max(10, Math.min(18, Math.round((H - 2 * pad) / 2.9))) + 'px');
+  bar.style.fontSize = '100px';
+  const saved = ITEMS.map(i => ({ hidden: i.el.hidden, text: i.num.textContent }));
+  ITEMS.forEach(i => {
+    i.el.hidden = !WANT[i.name];
+    i.fitDigits = Math.max(4, digitsOf(i.target));
+    i.num.textContent = fmt(Number('8'.repeat(i.fitDigits)));
+  });
+  const w = bar.offsetWidth, h = bar.offsetHeight;
+  ITEMS.forEach((i, k) => { i.el.hidden = saved[k].hidden; i.num.textContent = saved[k].text; });
+  const s = Math.min((H - 2 * pad) / h, (W - 2 * pad) / w);
+  bar.style.fontSize = Math.max(6, 100 * s) + 'px';
+}
+
+/* ---------- small message (only off-air, so viewers never see it) ---------- */
+function friendly(e) {
+  const r = (e.reason || '') + ' ' + (e.msg || '');
+  if (/network/i.test(e.reason || '')) return 'Can’t reach YouTube. Check the internet.';
+  if (/API_KEY_INVALID|keyInvalid|API key not valid/i.test(r)) return 'YouTube did not accept the API key. Check it in setup.html.';
+  if (/quota/i.test(r)) return 'YouTube daily limit reached. The bar works again tomorrow.';
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(r)) return 'Turn on “YouTube Data API v3” for your key (see setup.html).';
+  if (/referer|REFERRER|blocked/i.test(r)) return 'The key is blocked. In Google Cloud set “Application restrictions” to None.';
+  if (/playlistNotFound|notFound/i.test(r)) return 'Channel not found. Run setup.html again.';
+  return 'YouTube error: ' + (e.msg || 'unknown');
+}
+
+function status() {
+  let txt = '', bad = false;
+  const lc = liveFeed && liveFeed.cache, sc = subsFeed && subsFeed.cache;
+  const lives = (lc && lc.lives) || [];
+  const picked = choose(lives);
+  const err = (lc && lc.err) || (sc && sc.err);
+  const what = WANT.likes && WANT.viewers ? 'Likes and viewers appear' : WANT.likes ? 'Likes appear' : 'Viewers appear';
+  if (!DEMO && (!cfg.key || !cfg.ch)) { txt = 'LikesA is not set up yet. Open setup.html to get your link.'; bad = true; }
+  else if (err) { txt = friendly(err); bad = true; }
+  else if (sc && sc.hidden) { txt = 'Your subscriber count is hidden on YouTube. You can show it in YouTube Studio settings.'; bad = true; }
+  else if (picked && WANT.likes && picked.likes == null) { txt = 'Likes are hidden on this live stream.'; bad = true; }
+  else if (liveFeed && !lives.length && S.obsStreaming) txt = 'Looking for your live stream…';
+  else if (liveFeed && !lives.length) txt = 'Ready. ' + what + ' when you go live.';
+  else if (subsFeed && !(sc && sc.subs != null)) txt = 'Getting your subscriber count…';
+  const barOn = !bar.classList.contains('off');
+  const busy = S.obsStreaming || S.obsRecording;
+  const showIt = !!txt && (!barOn || bad) && (!inOBS || cfg.preview || (!busy && (Date.now() - S.loadedAt < 90e3 || (!cfg.key && !DEMO))));
+  statusEl.textContent = txt;
+  statusEl.classList.toggle('bad', bad);
+  statusEl.classList.toggle('off', !showIt);
+  bar.style.visibility = showIt ? 'hidden' : '';
+}
+
+/* ---------- OBS: know when the stream starts and stops ---------- */
+if (inOBS) {
+  try {
+    window.obsstudio.getStatus(s => {
+      S.obsStreaming = !!(s && s.streaming);
+      S.obsRecording = !!(s && s.recording);
+      if (S.obsStreaming && !S.streamStart) S.streamStart = Date.now();
+      status();
+    });
+  } catch (e) {}
+  addEventListener('obsStreamingStarted', () => { S.obsStreaming = true; S.streamStart = Date.now(); S.searches = 0; status(); if (liveFeed) setTimeout(() => tick(liveFeed, true), 8000); });
+  addEventListener('obsStreamingStopped', () => { S.obsStreaming = false; status(); if (liveFeed) setTimeout(() => tick(liveFeed, true), 20000); });
+  addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
+  addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
+}
+
+/* another LikesA counter just asked YouTube: use its answer */
+addEventListener('storage', e => {
+  if (DEMO || !e.newValue) return;
+  const f = feeds.find(x => x.CK === e.key);
+  if (!f) return;
+  try { apply(f, JSON.parse(e.newValue)); } catch (err) {}
+});
+
+/* ---------- start ---------- */
+fit();
+addEventListener('resize', fit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+status();
+setTimeout(status, 91e3);
+if (DEMO || (cfg.key && cfg.ch)) feeds.forEach((f, k) => setTimeout(() => tick(f, false), (DEMO ? 300 : 300 + Math.random() * 1500) + k * 400));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LikesA - Like counter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  LikesA like + live viewer + subscriber counter for OBS (Browser Source).
+  Settings come from the link that setup.html makes:
+    key    = YouTube Data API key          ch     = channel ID (UC...)
+    count  = likes | viewers | subs        (viewers = people watching the live stream now;
+                                            subs = channel subscribers, shown all the time)
+    for    = long | short | any            theme  = dark | light | red | clean | yt
+    layout = row | stack                   align  = left | center | right
+    label  = text under the number         goal   = (empty) | auto | a number
+    color  = accent colour, hex without #  demo   = 0 | 1 | 2 (fake numbers, for testing)
+    preview= 1 (always show messages, used by setup.html)
+-->
+<style>
+  :root{
+    --accent:#ff0033;
+    --accent-2:color-mix(in srgb, var(--accent) 62%, #ffc04d);
+    --bg:rgba(13,13,17,.84);
+    --edge:rgba(255,255,255,.12);
+    --text:#fff;
+    --sub:rgba(255,255,255,.62);
+    --track:rgba(255,255,255,.15);
+    --badge-bg:radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--accent) 55%, #fff) 0%, var(--accent) 52%, color-mix(in srgb, var(--accent) 78%, #000) 100%);
+    --badge-icon:#fff;
+    --shadow:0 .45em 1.3em rgba(0,0,0,.38);
+    --pad:12px;
+    --sfs:14px;
+  }
+  .t-light{ --bg:rgba(255,255,255,.96); --edge:rgba(0,0,0,.07); --text:#141416; --sub:rgba(20,20,22,.55); --track:rgba(20,20,22,.1); --shadow:0 .45em 1.3em rgba(0,0,0,.28); }
+  .t-red{ --bg:linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #fff) 0%, var(--accent) 60%, color-mix(in srgb, var(--accent) 85%, #000) 100%); --edge:rgba(255,255,255,.22); --text:#fff; --sub:rgba(255,255,255,.85); --track:rgba(255,255,255,.3); --badge-bg:#fff; --badge-icon:var(--accent); }
+  .t-clean{ --bg:transparent; --edge:transparent; --shadow:none; }
+  .t-yt{ --bg:rgba(17,17,21,.9); --edge:rgba(255,255,255,.09); --text:#fff; --sub:rgba(255,255,255,.5); --shadow:0 .35em 1em rgba(0,0,0,.35); }
+
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  [hidden]{display:none!important}
+
+  #wrap{position:absolute;bottom:var(--pad);left:var(--pad)}
+  .a-center #wrap{left:50%;transform:translateX(-50%)}
+  .a-right #wrap{left:auto;right:var(--pad)}
+
+  .card{display:flex;align-items:center;gap:.6em;padding:.42em 1.15em .42em .42em;border-radius:2em;
+    background:var(--bg);border:.045em solid var(--edge);box-shadow:var(--shadow);white-space:nowrap;
+    transition:opacity .45s ease, transform .6s cubic-bezier(.2,.9,.25,1.2)}
+  .card.off{opacity:0;transform:translateY(.7em) scale(.92)}
+  .l-stack .card{flex-direction:column;gap:.38em;padding:.8em 1.25em .78em;border-radius:1.5em;text-align:center}
+  .t-clean .card{padding-left:0}
+  .t-clean .num,.t-clean .meta{text-shadow:0 .05em .25em rgba(0,0,0,.7)}
+
+  /* "YouTube" style: red logo, big white number, small grey goal next to it */
+  .t-yt .card{gap:.42em;padding:.32em .75em .32em .45em;border-radius:.62em}
+  .t-yt.l-stack .card{gap:.3em;padding:.55em .95em .6em;border-radius:.8em}
+  .t-yt .badge{width:1.62em;height:1.14em;border-radius:.3em;background:var(--accent);box-shadow:0 .1em .35em color-mix(in srgb, var(--accent) 40%, transparent)}
+  .t-yt .badge svg{width:.74em;height:.74em;transform:none}
+  .t-yt .badge::after{border-radius:.3em}
+  .t-yt .num{font-size:1.75em;transform-origin:50% 70%}
+  .t-yt .mini{margin-left:.8em}
+  .t-yt.l-stack .mini{margin:.2em 0 0}
+  .t-yt .meta{display:none}
+
+  .badge{position:relative;flex:none;width:2.5em;height:2.5em;border-radius:50%;display:grid;place-items:center;
+    background:var(--badge-bg);box-shadow:0 .16em .55em color-mix(in srgb, var(--accent) 45%, transparent), inset 0 -.12em .25em rgba(0,0,0,.2)}
+  .badge svg{width:1.28em;height:1.28em;fill:var(--badge-icon);transform:translateY(-.04em)}
+  .badge::after{content:"";position:absolute;inset:0;border-radius:50%;border:.12em solid var(--accent);opacity:0;pointer-events:none}
+  .t-red .badge::after{border-color:#fff}
+  .badge.pulse{animation:pulse .6s cubic-bezier(.3,1.6,.5,1)}
+  .badge.pulse::after{animation:ring .9s ease-out}
+  @keyframes pulse{0%{transform:scale(1) rotate(0)}30%{transform:scale(1.18) rotate(-12deg)}100%{transform:scale(1) rotate(0)}}
+  @keyframes ring{0%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.95)}}
+
+  .info{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center}
+  .l-stack .info{align-items:center}
+  .num{font-size:2.1em;line-height:.95;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums;transform-origin:0 70%}
+  .l-stack .num{transform-origin:50% 70%}
+  .line{display:flex;align-items:baseline}
+  .l-stack .line{flex-direction:column;align-items:center}
+  .mini{display:none;margin-left:.55em;font-size:.74em;font-weight:700;color:var(--sub);font-variant-numeric:tabular-nums}
+  .l-stack .mini{margin:.2em 0 0}
+  .t-yt .mini{display:block}
+  .mini.done{color:#ffc04d}
+  .num.bump{animation:bump .5s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.09)}100%{transform:scale(1)}}
+
+  .meta{display:flex;align-items:center;gap:.7em;margin-top:.34em;font-size:.6em;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--sub)}
+  .l-stack .meta{flex-direction:column;gap:.5em;margin-top:.42em}
+  .goal{display:flex;align-items:center;gap:.6em;letter-spacing:.06em}
+  .bar{position:relative;width:8.5em;height:.62em;border-radius:1em;background:var(--track);overflow:hidden}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg, var(--accent), var(--accent-2));transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  .t-red .bar i{background:#fff}
+
+  .card.win{animation:win 1.5s ease-out}
+  @keyframes win{0%{transform:scale(1);filter:none}25%{transform:scale(1.07);filter:drop-shadow(0 0 .5em var(--accent))}100%{transform:scale(1);filter:none}}
+  .t-red .card.win{animation-name:winred}
+  @keyframes winred{0%{transform:scale(1);filter:none}25%{transform:scale(1.07);filter:drop-shadow(0 0 .5em #fff)}100%{transform:scale(1);filter:none}}
+
+  #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .p{position:absolute;border-radius:50%;display:grid;place-items:center;background:var(--accent);box-shadow:0 .1em .4em rgba(0,0,0,.25)}
+  .p svg{width:58%;height:58%;fill:#fff}
+  .t-red .p{background:#fff}
+  .t-red .p svg{fill:var(--accent)}
+  .plus{position:absolute;font-weight:800;color:#fff;background:var(--accent);padding:.1em .5em .14em;border-radius:1em;white-space:nowrap;
+    box-shadow:0 .15em .5em rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+  .t-red .plus{background:#fff;color:var(--accent)}
+
+  #status{position:fixed;bottom:var(--pad);left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.6em;
+    padding:.55em .9em;border-radius:.8em;background:rgba(12,12,16,.9);color:#fff;font-size:var(--sfs);font-weight:600;line-height:1.3;transition:opacity .3s}
+  #status::before{content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:#2fd27a}
+  #status.bad::before{background:#ffb020}
+  #status.off{opacity:0}
+  .a-center #status{left:50%;transform:translateX(-50%)}
+  .a-right #status{left:auto;right:var(--pad)}
+</style>
+</head>
+<body>
+<div id="fx"></div>
+<div id="wrap">
+  <div id="card" class="card off">
+    <div class="badge" id="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg></div>
+    <div class="info">
+      <div class="line"><div class="num" id="num">0</div><span class="mini" id="mini" hidden></span></div>
+      <div class="meta">
+        <span id="label">Likes</span>
+        <span class="goal" id="goal" hidden><span class="bar"><i id="fill"></i></span><span id="goalText">Goal 100</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="status" class="status off"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- settings from the link ---------- */
+// settings come after "?" and the key after "#" (browsers never send the "#" part to the web server)
+const P = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+const COUNT = (P.get('count') || '').toLowerCase();
+const SUBS = COUNT === 'subs';
+const VIEWERS = COUNT === 'viewers';   // same YouTube answer as likes, so no extra quota
+const cfg = {
+  key: (P.get('key') || '').trim(),
+  ch: (P.get('ch') || '').trim(),
+  want: (P.get('for') || 'any').toLowerCase(),
+  theme: (P.get('theme') || 'dark').toLowerCase(),
+  layout: (P.get('layout') || 'row').toLowerCase() === 'stack' ? 'stack' : 'row',
+  align: (P.get('align') || '').toLowerCase(),
+  label: P.has('label') ? P.get('label') : (SUBS ? 'Subscribers' : VIEWERS ? 'Watching' : 'Likes'),
+  goal: (P.get('goal') || '').toLowerCase(),
+  color: (P.get('color') || '').replace(/[^0-9a-f]/gi, ''),
+  demo: P.get('demo'),
+  preview: P.get('preview') === '1'
+};
+if (!['left', 'center', 'right'].includes(cfg.align)) cfg.align = cfg.layout === 'stack' ? 'center' : 'left';
+if (!['dark', 'light', 'red', 'clean', 'yt'].includes(cfg.theme)) cfg.theme = 'dark';
+const DEMO = cfg.demo !== null;
+const inOBS = !!window.obsstudio;
+if (SUBS) document.title = 'LikesA - Subscriber counter';
+if (VIEWERS) document.title = 'LikesA - Live viewer counter';
+
+const root = document.documentElement;
+const $ = id => document.getElementById(id);
+const card = $('card'), badge = $('badge'), numEl = $('num'), labelEl = $('label'), miniEl = $('mini'),
+      goalEl = $('goal'), fillEl = $('fill'), goalText = $('goalText'), fx = $('fx'), statusEl = $('status');
+
+/* icons: thumbs-up for likes, an eye for live viewers, a YouTube-style play button for subscribers */
+const GLYPH = {
+  thumb: badge.querySelector('path').outerHTML,
+  logo: '<path fill-rule="evenodd" d="M6 5h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM10 8.8v6.4l5.6-3.2z"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  eye: '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>'
+};
+const svg = p => '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
+badge.innerHTML = svg(VIEWERS ? GLYPH.eye : !SUBS ? GLYPH.thumb : cfg.theme === 'yt' ? GLYPH.play : GLYPH.logo);
+const ICON = svg(SUBS ? GLYPH.logo : GLYPH.thumb);   // the little flying icons
+
+root.classList.add('t-' + cfg.theme, 'l-' + cfg.layout, 'a-' + cfg.align);
+if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color)) root.style.setProperty('--accent', '#' + cfg.color);
+labelEl.textContent = cfg.label;
+labelEl.hidden = !cfg.label;
+goalEl.hidden = !cfg.goal;
+miniEl.hidden = !cfg.goal;
+
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const digitsOf = n => String(Math.max(0, Math.round(n))).length;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- fake YouTube for testing (demo=0/1/2) ---------- */
+const demo = {
+  t0: Date.now() - 20 * 60e3,
+  long: 1180 + Math.floor(Math.random() * 60),
+  short: 342 + Math.floor(Math.random() * 30),
+  subs: 61700,
+  vLong: 280 + Math.floor(Math.random() * 40),
+  vShort: 95 + Math.floor(Math.random() * 20),
+  grow() {
+    if (Math.random() < .6) this.long += 1 + Math.floor(Math.random() * (Math.random() < .2 ? 12 : 3));
+    if (Math.random() < .5) this.short += 1 + Math.floor(Math.random() * 3);
+    this.vLong = Math.max(1, this.vLong + Math.round((Math.random() - .42) * 14));
+    this.vShort = Math.max(1, this.vShort + Math.round((Math.random() - .45) * 6));
+  },
+  respond(path, q) {
+    if (path === 'playlistItems') return { items: ['dL', 'dS', 'old1', 'old2'].map(id => ({ contentDetails: { videoId: id } })) };
+    if (path === 'search') return { items: [] };
+    if (path === 'channels') {
+      if (Math.random() < .3) this.subs += 100;      // YouTube rounds big counts, so they move in steps
+      return { items: [{ id: cfg.ch || 'UCdemo', statistics: { subscriberCount: String(this.subs), hiddenSubscriberCount: false } }] };
+    }
+    if (path === 'videos') {
+      this.grow();
+      const start = new Date(this.t0).toISOString();
+      const mk = (id, title, live, likes, w, h, viewers) => ({ id, snippet: { title, liveBroadcastContent: live ? 'live' : 'none', publishedAt: start },
+        statistics: { likeCount: String(likes) }, liveStreamingDetails: live ? { actualStartTime: start, concurrentViewers: String(viewers) } : {}, player: { embedWidth: String(w), embedHeight: String(h) } });
+      const all = {
+        dL: mk('dL', 'Demo long stream', cfg.demo !== '0', this.long, 1280, 720, this.vLong),
+        dS: mk('dS', 'Demo short stream', cfg.demo === '2', this.short, 405, 720, this.vShort),
+        old1: mk('old1', 'Old video', false, 50, 1280, 720),
+        old2: mk('old2', 'Old video 2', false, 20, 1280, 720)
+      };
+      return { items: String(q.id).split(',').map(i => all[i]).filter(Boolean) };
+    }
+    return { items: [] };
+  }
+};
+
+/* ---------- YouTube Data API ---------- */
+async function yt(path, q) {
+  if (DEMO) { await sleep(120); return demo.respond(path, q); }
+  const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
+  Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
+  u.searchParams.set('key', cfg.key);
+  let r;
+  try { r = await fetch(u.href, { cache: 'no-store' }); }
+  catch (e) { const er = new Error('network'); er.reason = 'network'; throw er; }
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.error) {
+    const E = j.error || {};
+    const er = new Error(E.message || ('HTTP ' + r.status));
+    const reasons = [];
+    (E.errors || []).forEach(x => x.reason && reasons.push(x.reason));
+    (E.details || []).forEach(x => x.reason && reasons.push(x.reason));
+    if (E.status) reasons.push(E.status);
+    er.reason = reasons.join(' ');
+    throw er;
+  }
+  return j;
+}
+
+const uploadsId = () => 'UU' + cfg.ch.slice(2);
+
+async function scan() {
+  const j = await yt('playlistItems', { part: 'contentDetails', playlistId: uploadsId(), maxResults: 20 });
+  return (j.items || []).map(i => i.contentDetails && i.contentDetails.videoId).filter(Boolean);
+}
+
+function toVid(v) {
+  const s = v.snippet || {}, st = v.statistics || {}, ld = v.liveStreamingDetails || {}, pl = v.player || {};
+  const w = +pl.embedWidth, h = +pl.embedHeight;
+  let vertical = (w && h) ? h > w : null;
+  if (vertical === null && /#shorts?\b/i.test(s.title || '')) vertical = true;
+  return {
+    id: v.id,
+    live: s.liveBroadcastContent === 'live' && !ld.actualEndTime,
+    likes: st.likeCount == null ? null : Number(st.likeCount),
+    // YouTube leaves this out when nobody is watching yet, so live + missing = 0
+    viewers: ld.concurrentViewers == null ? 0 : Number(ld.concurrentViewers),
+    vertical,
+    started: Date.parse(ld.actualStartTime || s.publishedAt || 0) || 0
+  };
+}
+
+async function read(ids) {
+  if (!ids.length) return [];
+  const j = await yt('videos', { part: 'snippet,statistics,liveStreamingDetails,player', id: ids.slice(0, 50).join(','), maxHeight: 720 });
+  return (j.items || []).map(toVid);
+}
+
+async function searchLive() {
+  const j = await yt('search', { part: 'id', channelId: cfg.ch, eventType: 'live', type: 'video', maxResults: 5 });
+  return (j.items || []).map(i => i.id && i.id.videoId).filter(Boolean);
+}
+
+/* Subscribers: 1 unit per ask. YouTube only shares a rounded number (61,734 -> 61,700). */
+async function askSubs(c, now) {
+  const next = { t: now, subs: null, hidden: false, okT: (c && c.okT) || 0, err: null };
+  try {
+    const j = await yt('channels', { part: 'statistics', id: cfg.ch });
+    const st = ((j.items || [])[0] || {}).statistics;
+    if (!st) { const er = new Error('Channel not found'); er.reason = 'notFound'; throw er; }
+    next.hidden = !!st.hiddenSubscriberCount;
+    next.subs = next.hidden || st.subscriberCount == null ? null : Number(st.subscriberCount);
+    next.okT = now;
+  } catch (e) {
+    next.err = { msg: e.message, reason: e.reason || '' };
+    // keep showing the last good number for up to 30 minutes
+    if (c && c.subs != null && now - (c.okT || 0) < 30 * 60e3) next.subs = c.subs;
+  }
+  return next;
+}
+
+/* Which live stream this counter follows.
+   One live -> show it. Long + short live together -> long link shows the wide one, short link shows the tall one. */
+function choose(lives) {
+  if (!lives || !lives.length) return null;
+  if (lives.length === 1 || (cfg.want !== 'long' && cfg.want !== 'short')) return lives[0];
+  const wantTall = cfg.want === 'short';
+  const exact = lives.find(l => l.vertical === wantTall);
+  if (exact) return exact;
+  const other = lives.find(l => l.vertical === !wantTall);
+  return lives.find(l => l !== other) || lives[0];
+}
+
+/* ---------- state, shared between counters through localStorage ---------- */
+const S = { cache: null, err: null, obsStreaming: null, obsRecording: null, streamStart: 0,
+            searches: 0, lastSearch: 0, timer: 0, loadedAt: Date.now() };
+const CK = 'likesa:v1:' + cfg.ch + (SUBS ? ':subs' : ''), LK = CK + ':lock';
+const ME = Math.random().toString(36).slice(2);
+
+function readCache() { try { return JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) { return null; } }
+function writeCache(c) { try { localStorage.setItem(CK, JSON.stringify(c)); } catch (e) {} }
+function lock() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LK) || 'null');
+    if (v && v.who !== ME && Date.now() - v.t < 8000) return false;
+    localStorage.setItem(LK, JSON.stringify({ who: ME, t: Date.now() }));
+  } catch (e) {}
+  return true;
+}
+function unlock() {
+  try { const v = JSON.parse(localStorage.getItem(LK) || 'null'); if (v && v.who === ME) localStorage.removeItem(LK); } catch (e) {}
+}
+
+/* How often to ask YouTube. Free limit is 10,000 units a day; each ask costs 1 (search costs 100). */
+function pace(c) {
+  if (DEMO) return { tick: SUBS ? 3500 : 2500, scan: 10000 };
+  const why = c && c.err ? c.err.reason || '' : '';
+  if (/quota/i.test(why)) return { tick: 10 * 60e3, scan: 0 };
+  if (c && c.err) return { tick: 60e3, scan: 0 };
+  if (SUBS) return { tick: !inOBS || S.obsStreaming || S.obsRecording ? 60e3 : 300e3, scan: 0 }; // subscribers: every minute on air, every 5 minutes off air
+  if (c && c.lives && c.lives.length) return { tick: 12e3, scan: 60e3 };       // live: likes every 12 s, look for new streams every minute
+  if (S.obsStreaming) return { tick: Date.now() - S.streamStart < 5 * 60e3 ? 15e3 : 45e3, scan: 0 }; // just went live: look often
+  return { tick: inOBS ? 180e3 : 60e3, scan: 0 };                               // not live: look every 3 minutes
+}
+
+function wantSearch(now) {
+  return S.obsStreaming && now - S.streamStart > 60e3 && S.searches < 3 && now - S.lastSearch > 150e3;
+}
+
+async function tick(force) {
+  clearTimeout(S.timer);
+  const now = Date.now();
+  const c = DEMO ? S.cache : readCache();
+  const m = pace(c);
+  if (!force && c && now - c.t < m.tick - 1000) { apply(c); return plan(c); }
+  if (!DEMO && !lock()) { if (c && now - c.t < 60e3) apply(c); S.timer = setTimeout(() => tick(force), 2000); return; }
+
+  const next = SUBS ? await askSubs(c, now) : await askLikes(c, now, m, force);
+  S.cache = next;
+  if (!DEMO) { writeCache(next); unlock(); }
+  apply(next);
+  plan(next);
+}
+
+async function askLikes(c, now, m, force) {
+  const next = { t: now, scanT: (c && c.scanT) || 0, ids: (c && c.ids) || [], lives: [], liveT: (c && c.liveT) || 0, err: null };
+  try {
+    if (force || !next.ids.length || now - next.scanT >= m.scan) { next.ids = await scan(); next.scanT = now; }
+    const keep = ((c && c.lives) || []).map(l => l.id);
+    const ids = [...new Set([...keep, ...next.ids])];
+    let lives = (await read(ids)).filter(v => v.live);
+    if (!lives.length && wantSearch(now)) {
+      S.searches++; S.lastSearch = now;
+      const extra = (await searchLive()).filter(id => !ids.includes(id));
+      if (extra.length) {
+        lives = (await read(extra)).filter(v => v.live);
+        next.ids = [...extra, ...next.ids].slice(0, 50);
+      }
+    }
+    next.lives = lives.sort((a, b) => b.started - a.started);
+    if (next.lives.length) next.liveT = now;
+  } catch (e) {
+    next.err = { msg: e.message, reason: e.reason || '' };
+    // a short hiccup: keep showing the last good number for up to 5 minutes
+    if (c && c.lives && c.lives.length && now - (c.liveT || 0) < 5 * 60e3) next.lives = c.lives;
+  }
+  return next;
+}
+
+function plan(c) {
+  const wait = Math.max(1000, pace(c).tick - (Date.now() - c.t));
+  S.timer = setTimeout(() => tick(false), wait + Math.random() * 800);
+}
+
+/* ---------- showing the number ---------- */
+const cur = { id: null, value: 0, target: 0, raf: 0 };
+let fitDigits = 5, goal = 0, wonAt = 0;
+
+function apply(c) {
+  S.cache = c;
+  S.err = c.err;
+  if (SUBS) {
+    if (c.subs != null) show('subs', c.subs); else hide();
+  } else {
+    const live = choose(c.lives);
+    const n = live ? (VIEWERS ? live.viewers : live.likes) : null;
+    if (n != null) show(live.id, n); else hide();
+  }
+  status();
+}
+
+function show(id, n) {
+  if (cur.id !== id) { cur.id = id; cur.value = 0; cur.target = 0; goal = 0; wonAt = 0; }
+  const before = cur.target;
+  if (card.classList.contains('off')) {
+    card.classList.remove('off');
+    countTo(n, 1300, false);
+  } else if (n > before) {
+    countTo(n, 700, true);
+    if (!VIEWERS) celebrate(n - before);   // viewer counts go up and down all the time: no flying icons
+  } else if (n < before) {
+    countTo(n, 400, false);
+  }
+  updateGoal(before, n);
+}
+
+function hide() {
+  card.classList.add('off');
+}
+
+function countTo(target, dur, bump) {
+  const from = cur.value;
+  cur.target = target;
+  cancelAnimationFrame(cur.raf);
+  if (digitsOf(target) > fitDigits) fit();
+  const t0 = performance.now();
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    cur.value = Math.round(from + (target - from) * e);
+    numEl.textContent = fmt(cur.value);
+    if (k < 1) cur.raf = requestAnimationFrame(step);
+  };
+  cur.raf = requestAnimationFrame(step);
+  if (bump) { retrigger(numEl, 'bump'); retrigger(badge, 'pulse'); }
+}
+
+function retrigger(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+/* goal: a fixed number, or "auto".
+   likes: 10, 25, 50, 100, 250, 500, 1000 ...   subscribers: the next round number (61,700 -> 70,000) */
+const STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
+function nextGoal(n) {
+  if (SUBS) {
+    const step = Math.max(10, Math.pow(10, Math.floor(Math.log10(Math.max(1, n)))));
+    return (Math.floor(n / step) + 1) * step;
+  }
+  for (const s of STEPS) if (s > n) return s;
+  return (Math.floor(n / 1e6) + 1) * 1e6;
+}
+function updateGoal(before, likes) {
+  if (!cfg.goal) return;
+  const fixed = /^\d+$/.test(cfg.goal) ? Math.max(1, +cfg.goal) : 0;
+  if (!goal) goal = fixed || nextGoal(likes);
+  if (before > 0 && before < goal && likes >= goal && wonAt !== goal) {
+    wonAt = goal;
+    win();
+    if (!fixed) setTimeout(() => { goal = nextGoal(cur.target); renderGoal(cur.target); }, 3500);
+  }
+  renderGoal(likes);
+}
+function renderGoal(n) {
+  fillEl.style.width = Math.min(100, n / goal * 100) + '%';
+  goalText.textContent = n >= goal ? 'Goal reached!' : 'Goal ' + fmt(goal);
+  miniEl.textContent = fmt(goal);
+  miniEl.classList.toggle('done', n >= goal);
+}
+
+/* ---------- little effects ---------- */
+function fontPx() { return parseFloat(card.style.fontSize) || 40; }
+
+function celebrate(d) {
+  plusChip(d);
+  const n = Math.min(8, Math.max(2, Math.round(Math.sqrt(d) * 2)));
+  for (let i = 0; i < n; i++) setTimeout(() => particle(false), i * 90);
+}
+
+function win() {
+  retrigger(card, 'win');
+  for (let i = 0; i < 16; i++) setTimeout(() => particle(true), i * 55);
+}
+
+function particle(big) {
+  const b = badge.getBoundingClientRect(), fs = fontPx();
+  const size = fs * (big ? 0.8 + Math.random() * 0.7 : 0.55 + Math.random() * 0.45);
+  const el = document.createElement('div');
+  el.className = 'p';
+  el.innerHTML = ICON;
+  el.style.width = el.style.height = size + 'px';
+  el.style.left = (b.left + b.width / 2 - size / 2) + 'px';
+  el.style.top = (b.top + b.height * 0.3 - size / 2) + 'px';
+  fx.appendChild(el);
+  const rise = Math.max(fs * 1.5, b.top) * (0.55 + Math.random() * 0.45);
+  const dx = (Math.random() - 0.5) * fs * (big ? 7 : 3);
+  const rot = (Math.random() - 0.5) * 70;
+  const a = el.animate([
+    { transform: 'translate(0,0) scale(.4) rotate(0deg)', opacity: 0 },
+    { transform: `translate(${dx * 0.3}px,${-rise * 0.25}px) scale(1) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.18 },
+    { transform: `translate(${dx}px,${-rise}px) scale(.9) rotate(${rot}deg)`, opacity: 0 }
+  ], { duration: 1300 + Math.random() * 900, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+}
+
+function plusChip(d) {
+  const b = badge.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'plus';
+  el.textContent = '+' + fmt(d);
+  el.style.fontSize = (fontPx() * 0.62) + 'px';
+  el.style.left = (b.left + b.width / 2) + 'px';
+  el.style.top = (b.top - fontPx() * 0.2) + 'px';
+  fx.appendChild(el);
+  const a = el.animate([
+    { transform: 'translate(-50%,0) scale(.6)', opacity: 0 },
+    { transform: 'translate(-50%,-80%) scale(1.05)', opacity: 1, offset: 0.25 },
+    { transform: 'translate(-50%,-180%) scale(1)', opacity: 0 }
+  ], { duration: 1500, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+}
+
+/* ---------- size: fill the Browser Source box, leave room above for the flying likes ---------- */
+function fit() {
+  const W = innerWidth, H = innerHeight;
+  if (!W || !H) return;
+  const pad = Math.max(4, Math.round(Math.min(W, H) * 0.04));
+  root.style.setProperty('--pad', pad + 'px');
+  root.style.setProperty('--sfs', Math.max(11, Math.min(20, Math.round(H * 0.07))) + 'px');
+  card.style.fontSize = '100px';
+  const realNum = numEl.textContent, realGoal = goalText.textContent, realMini = miniEl.textContent;
+  fitDigits = Math.max(5, digitsOf(cur.target));
+  const sample = fmt(Number('8'.repeat(fitDigits)));
+  numEl.textContent = sample;
+  goalText.textContent = 'Goal ' + sample;
+  miniEl.textContent = sample;
+  const w = card.offsetWidth, h = card.offsetHeight;
+  numEl.textContent = realNum;
+  goalText.textContent = realGoal;
+  miniEl.textContent = realMini;
+  const head = cfg.layout === 'stack' ? 0.2 : 0.36;
+  const s = Math.min((H * (1 - head) - pad) / h, (W - 2 * pad) / w);
+  card.style.fontSize = Math.max(6, 100 * s) + 'px';
+}
+
+/* ---------- small message (only off-air, so viewers never see it) ---------- */
+function friendly(e) {
+  const r = (e.reason || '') + ' ' + (e.msg || '');
+  if (/network/i.test(e.reason || '')) return 'Can’t reach YouTube. Check the internet.';
+  if (/API_KEY_INVALID|keyInvalid|API key not valid/i.test(r)) return 'YouTube did not accept the API key. Check it in setup.html.';
+  if (/quota/i.test(r)) return 'YouTube daily limit reached. The counter works again tomorrow.';
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(r)) return 'Turn on “YouTube Data API v3” for your key (see setup.html).';
+  if (/referer|REFERRER|blocked/i.test(r)) return 'The key is blocked. In Google Cloud set “Application restrictions” to None.';
+  if (/playlistNotFound|notFound/i.test(r)) return 'Channel not found. Run setup.html again.';
+  return 'YouTube error: ' + (e.msg || 'unknown');
+}
+
+function status() {
+  let txt = '', bad = false;
+  const lives = (S.cache && S.cache.lives) || [];
+  const picked = choose(lives);
+  if (!DEMO && (!cfg.key || !cfg.ch)) { txt = 'LikesA is not set up yet. Open setup.html to get your link.'; bad = true; }
+  else if (S.err) { txt = friendly(S.err); bad = true; }
+  else if (SUBS) {
+    if (S.cache && S.cache.hidden) { txt = 'Your subscriber count is hidden on YouTube, so there is nothing to show. You can turn it on in YouTube Studio settings.'; bad = true; }
+    else txt = 'Getting your subscriber count…';
+  }
+  else if (picked && !VIEWERS && picked.likes == null) { txt = 'Likes are hidden on this live stream, so there is nothing to count.'; bad = true; }
+  else if (!lives.length && S.obsStreaming) txt = 'Looking for your live stream…';
+  else if (!lives.length) txt = VIEWERS ? 'Ready. The viewer counter appears when you go live.' : 'Ready. The like counter appears when you go live.';
+  const cardOn = !card.classList.contains('off');
+  const busy = S.obsStreaming || S.obsRecording;
+  const showIt = !!txt && !cardOn && (!inOBS || cfg.preview || (!busy && (Date.now() - S.loadedAt < 90e3 || (!cfg.key && !DEMO))));
+  statusEl.textContent = txt;
+  statusEl.classList.toggle('bad', bad);
+  statusEl.classList.toggle('off', !showIt);
+}
+
+/* ---------- OBS: know when the stream starts and stops ---------- */
+if (inOBS) {
+  try {
+    window.obsstudio.getStatus(s => {
+      S.obsStreaming = !!(s && s.streaming);
+      S.obsRecording = !!(s && s.recording);
+      if (S.obsStreaming && !S.streamStart) S.streamStart = Date.now();
+      status();
+    });
+  } catch (e) {}
+  addEventListener('obsStreamingStarted', () => { S.obsStreaming = true; S.streamStart = Date.now(); S.searches = 0; status(); setTimeout(() => tick(true), 8000); });
+  addEventListener('obsStreamingStopped', () => { S.obsStreaming = false; status(); setTimeout(() => tick(true), 20000); });
+  addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
+  addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
+}
+
+/* another LikesA counter (e.g. the one on the other canvas) just asked YouTube: use its answer */
+addEventListener('storage', e => {
+  if (DEMO || e.key !== CK || !e.newValue) return;
+  try { apply(JSON.parse(e.newValue)); } catch (err) {}
+});
+
+/* ---------- start ---------- */
+fit();
+addEventListener('resize', fit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+status();
+setTimeout(status, 91e3);
+if (DEMO || (cfg.key && cfg.ch)) setTimeout(() => tick(false), DEMO ? 300 : 300 + Math.random() * 1500);
+})();
+</script>
+</body>
+</html>

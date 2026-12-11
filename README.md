@@ -1,0 +1,51 @@
+# LikesA: YouTube likes, live viewers and subscribers for OBS
+
+**To start, double-click `setup.html`.** It walks you through everything.
+
+- `setup.html`: the one-time setup. You get a free YouTube API key, check your channel, pick a look, and copy the links into OBS Browser sources.
+- `bar.html`: the **slim bar** (the default). Likes, live viewers and subscribers on one small line, one Browser source per scene (a long link and a short link).
+- `likes.html`: the **big cards**, one Browser source per number: likes for long and short, live viewers for long and short, and one for subscribers that goes in both.
+
+OBS loads them through the links from setup.html (Browser source, "Local file" unticked, `file:///...bar.html?...` or `file:///...likes.html?...`).
+
+## Where the bar goes (from the channel's own lives, checked 2026-12-11)
+- **Long (1920×1080):** the phone game fills the full width, with an empty black strip above it (rows 0–100) and below it (976–1080). The same in every long live checked. The bar goes in the top strip, top left: Browser 640×72 at Position 20, 14. It never covers the game, the minimap or the hand cam. Viewers who zoom the stream to fill a phone screen don't see the strip, so the bar stays out of their way too.
+- **Short (1080×1920):** the game is on top (rows 128–885) with the hand cam under it. The bar goes in the middle, right under the game: Browser 640×72 at Position 220, 896. That's away from YouTube's phone buttons (right side) and the live chat (bottom). It's the same row where the old like and subscriber numbers sat.
+- Set the position in OBS with right-click → Transform → Edit Transform (Ctrl+E).
+
+## How it works
+- **Likes** (`count=likes`, the default):
+  - Every few minutes it asks YouTube (Data API v3, your own key) whether your channel is live. Uploads playlist + videos.list costs 2 units.
+  - After about a minute with no stream found, it also tries search.list (100 units), at most 3 times per stream.
+  - While you're live it reads the like count every 12 s (1 unit) and looks for new streams every 60 s. That's about 300 units an hour; the free limit is 10,000 a day.
+  - It only shows while you're live.
+- **Live viewers** (`count=viewers`):
+  - How many people are watching the live stream right now (`liveStreamingDetails.concurrentViewers`).
+  - It comes in the same videos.list answer the like counter already gets, and shares its cache. So it costs **no extra quota**.
+  - It updates as often as the likes (every 12 s while live) and only shows while you're live, like the likes.
+  - YouTube leaves the number out until someone watches, so a fresh stream shows 0.
+  - It has an eye icon and the word "Watching". No goal and no flying icons, because the number goes up and down all the time.
+- **Subscribers** (`count=subs`):
+  - channels.list statistics costs 1 unit. It asks every 60 s while OBS is streaming or recording, and every 5 min otherwise.
+  - It shows all the time.
+  - YouTube only shares a rounded number (61,734 shows as 61,700), so it moves in steps.
+  - Auto goal is the next round number (61,700 → 70,000).
+- OBS tells the page when streaming starts or stops (`obsStreamingStarted`), so it looks more often right after you go live.
+- Long and short live at the same time: the `for=long` link follows the wide stream, `for=short` the tall one. It tells them apart by the player shape YouTube reports, or "#shorts" in the title. With only one live stream, both links show it.
+- Counters of the same kind share one cache in localStorage, so extra Browser sources don't double the quota.
+- Messages ("Ready", "key not valid") only show for 90 s after OBS loads the source, and never while streaming or recording.
+
+## The slim bar (bar.html)
+- One line: thumbs-up + likes, eye + live viewers, YouTube logo + subscribers, with thin lines between them.
+- It's quiet: no flying icons and no goals. A number glides to its new value. The like and subscriber icons give one small pop when the number goes up.
+- Likes and viewers show only while you're live. Subscribers show all the time, so off air the bar shows just the subscribers.
+- It asks YouTube exactly what the cards ask, and uses the same localStorage caches (`likesa:v1:<ch>` and `likesa:v1:<ch>:subs`). The long bar, the short bar and any cards together cost the same quota as one set.
+- It fills the height of its Browser box. In 640×72 the numbers are about 35 px tall on a 1080 canvas.
+- Link settings: `key`, `ch`, `for` long|short|any, `show` (any of likes,viewers,subs, comma separated; default all three), `theme` yt|dark|light|red|clean (yt = dark see-through box with red icons), `align` left|center|right (where the bar sits in its box), `color` (hex, no #), `demo=0|1|2`, `preview=1`.
+
+## Link settings (likes.html, the big cards)
+`key`, `ch` (UC… id), `count` likes|viewers|subs, `for` long|short|any, `theme` yt|dark|light|red|clean, `layout` row|stack, `align` left|center|right, `label`, `goal` (empty|auto|number), `color` (hex, no #).
+`theme=yt` is the YouTube style: red logo, big number, small grey goal number next to it, no label.
+`demo=0|1|2` gives fake numbers (no key needed); `preview=1` always shows messages.
+
+Recommended Browser source size: row 800×260, stack 420×520.
