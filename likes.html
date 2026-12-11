@@ -208,7 +208,7 @@ const demo = {
     if (path === 'playlistItems') return { items: ['dL', 'dS', 'old1', 'old2'].map(id => ({ contentDetails: { videoId: id } })) };
     if (path === 'search') return { items: [] };
     if (path === 'channels') {
-      if (Math.random() < .3) this.subs += 100;      // YouTube rounds big counts, so they move in steps
+      if (Math.random() < .07) this.subs += 100;     // YouTube rounds big counts, so they move in steps (now and then, like a real channel)
       return { items: [{ id: cfg.ch || 'UCdemo', statistics: { subscriberCount: String(this.subs), hiddenSubscriberCount: false } }] };
     }
     if (path === 'videos') {
@@ -419,9 +419,9 @@ function show(id, n) {
   const before = cur.target;
   if (card.classList.contains('off')) {
     card.classList.remove('off');
-    countTo(n, 1300, false);
+    countTo(n, SUBS ? 2000 : 1300, false);
   } else if (n > before) {
-    countTo(n, 700, true);
+    countTo(n, SUBS ? 3000 : 700, true);   // subscribers count up slowly and calmly
     if (!VIEWERS) celebrate(n - before);   // viewer counts go up and down all the time: no flying icons
   } else if (n < before) {
     countTo(n, 400, false);
@@ -439,10 +439,11 @@ function countTo(target, dur, bump) {
   cancelAnimationFrame(cur.raf);
   if (digitsOf(target) > fitDigits) fit();
   const t0 = performance.now();
+  let shown = -1e9;
   const step = t => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    const k = Math.min(1, (t - t0) / dur), e = SUBS ? (1 - Math.cos(Math.PI * k)) / 2 : 1 - Math.pow(1 - k, 3);
     cur.value = Math.round(from + (target - from) * e);
-    numEl.textContent = fmt(cur.value);
+    if (!SUBS || k === 1 || t - shown >= 120) { numEl.textContent = fmt(cur.value); shown = t; }   // subscribers: at most about 8 changes a second
     if (k < 1) cur.raf = requestAnimationFrame(step);
   };
   cur.raf = requestAnimationFrame(step);

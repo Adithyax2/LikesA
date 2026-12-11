@@ -55,7 +55,7 @@ OBS loads them through the links from setup.html (Browser source, "Local file" u
 
 ## The slim bar (bar.html)
 - One line: thumbs-up + likes, eye + live viewers, YouTube logo + subscribers, with thin lines between them.
-- It's quiet: no flying icons and no goals. A number glides to its new value. The like and subscriber icons give one small pop when the number goes up.
+- It's quiet: no flying icons and no goals. Likes glide to the new number quickly, with one small pop of the icon. The **subscriber number counts up slowly** (about 3 seconds, a few small steps a second) and its icon swells gently once.
 - Likes and viewers show only while you're live. Subscribers show all the time, so off air the bar shows just the subscribers.
 - It asks YouTube exactly what the cards ask, and uses the same localStorage caches (`likesa:v1:<ch>` and `likesa:v1:<ch>:subs`). The long bar, the short bar and any cards together cost the same quota as one set.
 - It fills the height of its Browser box. In 640×72 the numbers are about 35 px tall on a 1080 canvas.

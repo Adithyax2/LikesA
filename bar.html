@@ -57,6 +57,8 @@
   .ic svg{width:100%;height:100%;fill:var(--icon)}
   .ic.pop{animation:pop .45s cubic-bezier(.3,1.5,.5,1)}
   @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .ic.glow{animation:glow 1.8s ease-in-out}
+  @keyframes glow{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
   .num{line-height:1.2;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 
   #status{position:fixed;top:50%;left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.55em;
@@ -136,7 +138,7 @@ const demo = {
     if (path === 'playlistItems') return { items: ['dL', 'dS', 'old1', 'old2'].map(id => ({ contentDetails: { videoId: id } })) };
     if (path === 'search') return { items: [] };
     if (path === 'channels') {
-      if (Math.random() < .3) this.subs += 100;      // YouTube rounds big counts, so they move in steps
+      if (Math.random() < .07) this.subs += 100;     // YouTube rounds big counts, so they move in steps (now and then, like a real channel)
       return { items: [{ id: cfg.ch || 'UCdemo', statistics: { subscriberCount: String(this.subs), hiddenSubscriberCount: false } }] };
     }
     if (path === 'videos') {
@@ -350,7 +352,7 @@ function setItem(it, n, id) {
   if (n === it.target) return;
   const up = n > it.target;
   countTo(it, n);
-  if (up && it.name !== 'viewers') retrigger(it.ic, 'pop');   // viewers go up and down all the time: no pop
+  if (up && it.name !== 'viewers') retrigger(it.ic, it.name === 'subs' ? 'glow' : 'pop');   // viewers go up and down all the time: no pop
 }
 
 function countTo(it, target) {
@@ -358,11 +360,13 @@ function countTo(it, target) {
   it.target = target;
   cancelAnimationFrame(it.raf);
   if (digitsOf(target) > it.fitDigits) fit();
-  const t0 = performance.now(), dur = 600;
+  // subscribers count up slowly and calmly (3 s, at most about 8 changes a second); likes and viewers stay quick
+  const slow = it.name === 'subs', t0 = performance.now(), dur = slow ? 3000 : 600;
+  let shown = -1e9;
   const step = t => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    const k = Math.min(1, (t - t0) / dur), e = slow ? (1 - Math.cos(Math.PI * k)) / 2 : 1 - Math.pow(1 - k, 3);
     it.value = Math.round(from + (target - from) * e);
-    it.num.textContent = fmt(it.value);
+    if (!slow || k === 1 || t - shown >= 120) { it.num.textContent = fmt(it.value); shown = t; }
     if (k < 1) it.raf = requestAnimationFrame(step);
   };
   it.raf = requestAnimationFrame(step);
