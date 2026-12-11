@@ -126,6 +126,8 @@ const demo = {
   long: 1180 + Math.floor(Math.random() * 60),
   short: 342 + Math.floor(Math.random() * 30),
   subs: 61700,
+  subAsks: 0,
+  forced: false,
   vLong: 280 + Math.floor(Math.random() * 40),
   vShort: 95 + Math.floor(Math.random() * 20),
   grow() {
@@ -138,7 +140,8 @@ const demo = {
     if (path === 'playlistItems') return { items: ['dL', 'dS', 'old1', 'old2'].map(id => ({ contentDetails: { videoId: id } })) };
     if (path === 'search') return { items: [] };
     if (path === 'channels') {
-      if (Math.random() < .07) this.subs += 100;     // YouTube rounds big counts, so they move in steps (now and then, like a real channel)
+      // YouTube rounds big counts, so they move in steps. Pretend: one step about every 14 s, so the slow count can be seen
+      if (this.forced) this.forced = false; else if (++this.subAsks % 4 === 0) this.subs += 100;
       return { items: [{ id: cfg.ch || 'UCdemo', statistics: { subscriberCount: String(this.subs), hiddenSubscriberCount: false } }] };
     }
     if (path === 'videos') {
@@ -444,6 +447,12 @@ if (inOBS) {
   addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
   addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
 }
+
+/* setup's "Show a new subscriber" button (pretend numbers only) */
+if (DEMO) addEventListener('message', e => {
+  if (e.source !== parent || !e.data || e.data.likesa !== 'newsub') return;
+  if (subsFeed) { demo.subs += 100; demo.forced = true; tick(subsFeed, true); }
+});
 
 /* a new link pasted into the same tab (only the "#" part changed): start again with it */
 addEventListener('hashchange', () => location.reload());

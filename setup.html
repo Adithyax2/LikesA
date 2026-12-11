@@ -73,6 +73,9 @@
 
   .previews{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
   .pv{flex:none}
+  .playrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .playrow .hint{font-size:13px;color:var(--ink-2);flex:1;min-width:220px}
+  .playrow[hidden]{display:none}
   .pv .cap{font-size:13px;font-weight:650;color:var(--ink-2);margin:0 0 6px}
   .screen{position:relative;overflow:hidden;border-radius:12px;background:#111;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
   .screen.wide{width:560px;aspect-ratio:16/9}
@@ -284,6 +287,10 @@
           <div class="shorts-bottom"><i style="width:55%"></i><i style="width:80%"></i></div>
           <iframe id="ifTallNames" title="Short stream names preview"></iframe><iframe id="ifTallBar" title="Short stream bar preview"></iframe><iframe id="ifTall" title="Short stream preview"></iframe><iframe id="ifTallViewers" title="Short stream viewers preview"></iframe><iframe id="ifTallSubs" title="Short stream subscribers preview"></iframe></div>
       </div>
+    </div>
+    <div class="playrow" id="playRow">
+      <button class="ghost" id="playSub" type="button">▶ Show a new subscriber</button>
+      <span class="hint">Plays what happens on your stream when someone subscribes: the subscriber number counts up slowly, and their name joins the strip in your main colour.</span>
     </div>
   </div>
 </section>
@@ -591,6 +598,7 @@ function paintForm() {
   document.body.classList.toggle('subs-off', st.subs === 'off');
   document.body.classList.toggle('viewers-off', st.viewers === 'off');
   document.body.classList.toggle('names-off', st.names === 'off');
+  $('playRow').hidden = st.subs === 'off' && st.names === 'off';
   document.body.classList.toggle('kind-bar', st.kind !== 'cards');
   document.body.classList.toggle('kind-cards', st.kind === 'cards');
   const noWords = st.theme === 'yt';
@@ -600,6 +608,11 @@ function paintForm() {
 
 /* ---- previews (pretend numbers) ---- */
 let pvTimer = 0;
+/* "Show a new subscriber": the pretend counters in the pictures above play it */
+$('playSub').addEventListener('click', () => {
+  document.querySelectorAll('.previews iframe').forEach(f => { try { if (f.contentWindow) f.contentWindow.postMessage({ likesa: 'newsub' }, '*'); } catch (e) {} });
+});
+
 function renderPreviews() {
   clearTimeout(pvTimer);
   pvTimer = setTimeout(() => {

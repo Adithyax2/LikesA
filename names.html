@@ -59,12 +59,16 @@
   #win{flex:1;min-width:0;min-height:1.2em;overflow:hidden;line-height:1.2;
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .6em,#000 calc(100% - 1.4em),transparent 100%);
             mask-image:linear-gradient(90deg,transparent 0,#000 .6em,#000 calc(100% - 1.4em),transparent 100%)}
+  #win{transition:opacity .4s ease}
+  #win.fade{opacity:0}
   #track{display:inline-flex;will-change:transform}
   #track.roll{animation:roll var(--dur,20s) linear infinite}
   @keyframes roll{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--runw,0px)))}}
   .run{display:inline-flex;align-items:center}
   .nm{font-size:.88em;font-weight:600;letter-spacing:-.005em}
   .nm.fresh{color:var(--fresh);font-weight:700}
+  .nm.fresh.new{animation:newname 2.4s ease-in-out}
+  @keyframes newname{0%{opacity:.25}35%{opacity:1}100%{opacity:1}}
   .dot{flex:none;width:.2em;height:.2em;border-radius:50%;background:var(--dot);margin:0 .75em}
 
   #status{position:fixed;top:50%;left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.55em;
@@ -116,15 +120,19 @@ $('labTx').hidden = !cfg.label;
 
 /* ---------- pretend names (demo=1) ---------- */
 const demo = {
+  asks: 0,
+  forced: false,
   pool: ['Sai Kiran', 'Gaming With Arjun', 'Priya FF', 'Mahesh 007', 'Karthik Plays', 'Venkat Gamer', 'Harsha Vardhan', 'Rohit OP',
          'Sneha Reddy', 'Telugu Pro Boy', 'Anil Kumar', 'Teja Headshot', 'Nikhil FF', 'Bunny Gaming', 'Lokesh Rush'],
   list: [],
+  add() {   // someone new subscribes (when everyone has been shown, the oldest comes round again)
+    const left = this.pool.filter(n => !this.list.some(s => s.name === n));
+    if (left.length) this.list.unshift({ name: left[0] }); else this.list.unshift(this.list.pop());
+  },
   respond() {
     if (!this.list.length) this.list = this.pool.slice(0, 8).map(name => ({ name }));
-    else if (Math.random() < .45) {
-      const left = this.pool.filter(n => !this.list.some(s => s.name === n));
-      if (left.length) this.list.unshift({ name: left[Math.floor(Math.random() * left.length)] });
-    }
+    else if (this.forced) this.forced = false;
+    else if (++this.asks % 3 === 0) this.add();          // a new pretend subscriber about every 18 s
     return { ok: true, channel: 'Demo channel', channelId: 'UCdemo', subs: this.list.slice(0, 20) };
   }
 };
@@ -195,7 +203,7 @@ async function tick(force) {
 function plan(c) { timer = setTimeout(() => tick(false), Math.max(1000, pace(c) - (Date.now() - c.t)) + Math.random() * 800); }
 
 /* ---------- the rolling names ---------- */
-let seen = null, shown = '', pending = null;
+let seen = null, shown = '', swapT = 0;
 
 function apply(c) {
   cache = c;
@@ -205,7 +213,7 @@ function apply(c) {
   if (key !== shown) {
     shown = key;
     if (!names.length || !track.classList.contains('roll')) build(names);
-    else pending = names;                                   // swap at the end of the loop, so nothing jumps
+    else swap(names);
   }
   strip.classList.toggle('off', !names.length);
   status();
@@ -225,8 +233,16 @@ function makeRun(names, times) {
   return run;
 }
 
-function build(names) {
-  pending = null;
+// a new list while rolling: fade the names out, start again with the newest name first, fade back in (nothing jumps)
+function swap(names) {
+  clearTimeout(swapT);
+  win.classList.add('fade');
+  swapT = setTimeout(() => { build(names, true); win.classList.remove('fade'); }, 420);
+}
+
+function build(names, isNew) {
+  clearTimeout(swapT);
+  win.classList.remove('fade');
   track.classList.remove('roll');
   track.textContent = '';
   if (!names.length) return;
@@ -235,6 +251,7 @@ function build(names) {
   const winW = win.clientWidth, oneW = run.offsetWidth || 1;
   const times = Math.max(1, Math.ceil(winW / oneW));
   if (times > 1) { run.remove(); run = makeRun(names, times); track.append(run); }
+  if (isNew) run.querySelectorAll('.nm.fresh').forEach(n => n.classList.add('new'));   // a new name glows in once
   track.append(run.cloneNode(true));                         // two copies, so the loop has no gap
   const runW = run.offsetWidth;
   const em = parseFloat(getComputedStyle(strip).fontSize) || 30;
@@ -243,7 +260,6 @@ function build(names) {
   void track.offsetWidth;
   track.classList.add('roll');
 }
-track.addEventListener('animationiteration', () => { if (pending) build(pending); });
 
 /* ---------- size: fill the height of the Browser box ---------- */
 function fit() {
@@ -297,6 +313,12 @@ if (inOBS) {
   addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
   addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
 }
+
+/* setup's "Show a new subscriber" button (pretend numbers only) */
+if (DEMO) addEventListener('message', e => {
+  if (e.source !== parent || !e.data || e.data.likesa !== 'newsub') return;
+  demo.add(); demo.forced = true; tick(true);
+});
 
 /* a new link pasted into the same tab (only the "#" part changed): start again with it */
 addEventListener('hashchange', () => location.reload());

@@ -2,15 +2,15 @@
 
 **To start, open https://adithyax2.github.io/LikesA/** (free GitHub Pages; it's always there). It walks you through everything.
 
-![The slim bar: likes, people watching now, subscribers](images/bar.png)
+![The slim bar: likes, people watching now, subscribers. A new subscriber makes the number count up slowly](images/bar.gif)
 
-![The names strip: newest subscribers, scrolling slowly](images/names.png)
+![The names strip: newest subscribers scrolling slowly, the newest in red](images/names.gif)
 
 | Long stream (16:9) | Short stream (9:16) |
 |---|---|
 | <img src="images/layout-long.png" alt="Long stream: the bar and the names strip in the black strip above the game" width="560"> | <img src="images/layout-short.png" alt="Short stream: names above the game, the bar under it" width="177"> |
 
-*The pictures use pretend numbers and names.*
+*The pictures use pretend numbers and names. On the setup page, the **▶ Show a new subscriber** button plays this in the preview.*
 
 You can also double-click `setup.html` in this folder; it works the same way, without the internet page.
 
