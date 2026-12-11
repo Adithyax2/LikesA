@@ -14,6 +14,7 @@
     align = left | center | right         (where the bar sits inside the Browser box)
     color = accent colour, hex without #  demo  = 0 | 1 | 2 (fake numbers, for testing)
     preview = 1 (always show messages, used by setup.html)
+    names = 1 (a strip with the names of your newest subscribers, joined to the bar's right end; your script link goes after "#": src=...)
   Likes and viewers show only while you're live. Subscribers show all the time.
   It keeps its YouTube answers in the same place as likes.html, so running both costs no extra quota.
 -->
@@ -40,7 +41,7 @@
 
   #bar{position:absolute;top:50%;left:var(--pad);display:flex;align-items:center;box-sizing:border-box;
     padding:.28em .62em;border-radius:.62em;background:var(--bg);border:.04em solid var(--edge);box-shadow:var(--shadow);
-    white-space:nowrap;transform:translateY(-50%);transition:opacity .5s ease}
+    white-space:nowrap;transform:translateY(-50%);transition:opacity .5s ease;z-index:1}
   .a-center #bar{left:50%;transform:translate(-50%,-50%)}
   .a-right #bar{left:auto;right:var(--pad)}
   #bar.off{opacity:0}
@@ -61,9 +62,13 @@
   @keyframes glow{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
   .num{line-height:1.2;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 
+  /* the names strip (names.html) sits right behind the bar's right end */
+  #names{position:absolute;left:0;top:0;width:0;height:0;border:0;background:transparent;z-index:0;pointer-events:none;transition:opacity .5s ease}
+  #names.off{opacity:0}
+
   #status{position:fixed;top:50%;left:var(--pad);max-width:calc(100% - 2 * var(--pad));box-sizing:border-box;display:flex;align-items:center;gap:.55em;
     padding:.38em .8em;border-radius:.7em;background:rgba(12,12,16,.9);color:#fff;font-size:var(--sfs);font-weight:600;line-height:1.25;
-    transform:translateY(-50%);transition:opacity .3s}
+    transform:translateY(-50%);transition:opacity .3s;z-index:2}
   #status::before{content:"";flex:none;width:.6em;height:.6em;border-radius:50%;background:#2fd27a}
   #status.bad::before{background:#ffb020}
   #status.off{opacity:0}
@@ -99,7 +104,8 @@ const cfg = {
   demo: P.get('demo'),
   preview: P.get('preview') === '1'
 };
-if (!['left', 'center', 'right'].includes(cfg.align)) cfg.align = 'left';
+const NAMES = P.get('names') === '1';
+if (!['left', 'center', 'right'].includes(cfg.align) || NAMES) cfg.align = 'left';   // with names: bar on the left, names roll out to its right
 if (!['yt', 'dark', 'light', 'red', 'clean'].includes(cfg.theme)) cfg.theme = 'yt';
 const DEMO = cfg.demo !== null;
 const inOBS = !!window.obsstudio;
@@ -110,6 +116,32 @@ if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color)) root.style.setProperty('--ac
 
 const $ = id => document.getElementById(id);
 const bar = $('bar'), statusEl = $('status');
+
+/* ---------- names of new subscribers, joined to the bar (names=1): names.html, tucked behind the bar's right end ---------- */
+let nf = null;
+if (NAMES) {
+  const q = new URLSearchParams({ joined: '1', theme: cfg.theme });
+  if (cfg.color) q.set('color', cfg.color);
+  ['count', 'speed'].forEach(k => { if (P.get(k)) q.set(k, P.get(k)); });
+  if (DEMO) q.set('demo', '1');
+  if (cfg.preview) q.set('preview', '1');
+  const src = (P.get('src') || '').trim();
+  nf = document.createElement('iframe');
+  nf.id = 'names'; nf.className = 'off'; nf.title = 'New subscribers'; nf.setAttribute('scrolling', 'no');
+  nf.src = 'names.html?' + q + (src ? '#src=' + encodeURIComponent(src) : '');
+  document.body.insertBefore(nf, bar);
+}
+function placeNames() {
+  if (!nf) return;
+  const r = bar.getBoundingClientRect();
+  const fs = parseFloat(bar.style.fontSize) || 30;
+  const h = Math.round(r.height * 0.78), x = Math.round(r.right - Math.max(2, fs * 0.12)), w = Math.max(0, innerWidth - x);
+  const css = `left:${x}px;top:${Math.round(r.top + (r.height - h) / 2)}px;width:${w}px;height:${h}px;`;
+  if (nf.style.cssText.replace(/\s/g, '') !== css) nf.style.cssText = css;
+  nf.hidden = w < h * 3;                                     // no room left for names
+  showNames();
+}
+function showNames() { if (nf) nf.classList.toggle('off', bar.classList.contains('off') || bar.style.visibility === 'hidden'); }
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const digitsOf = n => String(Math.max(0, Math.round(n))).length;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -393,8 +425,9 @@ function fit() {
   });
   const w = bar.offsetWidth, h = bar.offsetHeight;
   ITEMS.forEach((i, k) => { i.el.hidden = saved[k].hidden; i.num.textContent = saved[k].text; });
-  const s = Math.min((H - 2 * pad) / h, (W - 2 * pad) / w);
+  const s = Math.min((H - 2 * pad) / h, ((NAMES ? W * 0.6 : W) - 2 * pad) / w);   // with names, leave them room
   bar.style.fontSize = Math.max(6, 100 * s) + 'px';
+  placeNames();
 }
 
 /* ---------- small message (only off-air, so viewers never see it) ---------- */
@@ -430,6 +463,7 @@ function status() {
   statusEl.classList.toggle('bad', bad);
   statusEl.classList.toggle('off', !showIt);
   bar.style.visibility = showIt ? 'hidden' : '';
+  showNames();                                               // names show only together with the bar
 }
 
 /* ---------- OBS: know when the stream starts and stops ---------- */
@@ -452,6 +486,7 @@ if (inOBS) {
 if (DEMO) addEventListener('message', e => {
   if (e.source !== parent || !e.data || e.data.likesa !== 'newsub') return;
   if (subsFeed) { demo.subs += 100; demo.forced = true; tick(subsFeed, true); }
+  if (nf && nf.contentWindow) nf.contentWindow.postMessage({ likesa: 'newsub' }, '*');
 });
 
 /* a new link pasted into the same tab (only the "#" part changed): start again with it */
@@ -468,6 +503,7 @@ addEventListener('storage', e => {
 /* ---------- start ---------- */
 fit();
 addEventListener('resize', fit);
+if (nf && window.ResizeObserver) new ResizeObserver(placeNames).observe(bar);   // the bar gets wider when likes and viewers appear
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 status();
 setTimeout(status, 91e3);

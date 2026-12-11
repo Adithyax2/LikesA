@@ -100,6 +100,8 @@
   .subs-off .subsOnly{display:none!important}
   .viewers-off .viewersOnly{display:none!important}
   .names-off .namesOnly{display:none!important}
+  .withNames{display:none}
+  .bar-names .withNames{display:inline}
   textarea.code{display:block;width:100%;height:150px;box-sizing:border-box;font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.45;color:var(--ink-2);background:var(--soft);border:1px solid #d6d6de;border-radius:11px;padding:10px 92px 10px 12px;resize:vertical;white-space:pre;overflow:auto;outline:none}
   .codebox{position:relative;margin:8px 0 6px}
   .codebox button{position:absolute;right:8px;top:8px;height:34px;padding:0 14px}
@@ -237,7 +239,7 @@
         </div>
       </div>
       <div>
-        <div class="f">Names of new subscribers <span class="hint">(a strip at the top, set up in step 5)</span></div>
+        <div class="f">Names of new subscribers <span class="hint">(set up in step 5)</span></div>
         <div class="seg" id="namesSeg">
           <button data-v="on" type="button">Show it</button>
           <button data-v="off" type="button">Don't show</button>
@@ -302,16 +304,16 @@
   <div class="body" id="s4body">
     <div class="links">
       <div class="lk barOnly">
-        <h3>Bar link for your LONG stream</h3>
+        <h3>Bar link for your LONG stream<span class="withNames"> (with names)</span></h3>
         <p>For your wide (16:9) scenes. It sits in the black strip above your game.</p>
         <div class="urlbox"><input type="text" id="urlBarLong" readonly><button class="primary" data-copy="urlBarLong" type="button">Copy</button></div>
-        <div class="size">Browser size: <b>Width <span data-bar="w"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="longX"></span></b> and <b><span data-bar="longY"></span></b> (top left)</div>
+        <div class="size">Browser size: <b>Width <span data-bar="longW"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="longX"></span></b> and <b><span data-bar="longY"></span></b> (top left)</div>
       </div>
       <div class="lk barOnly">
-        <h3>Bar link for your SHORT stream</h3>
+        <h3>Bar link for your SHORT stream<span class="withNames"> (with names)</span></h3>
         <p>For your tall (9:16) scenes. It sits right under your game, above the hand cam.</p>
         <div class="urlbox"><input type="text" id="urlBarShort" readonly><button class="primary" data-copy="urlBarShort" type="button">Copy</button></div>
-        <div class="size">Browser size: <b>Width <span data-bar="w"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b> (middle, under the game)</div>
+        <div class="size">Browser size: <b>Width <span data-bar="shortW"></span></b>, <b>Height <span data-bar="h"></span></b><br>Position: <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b> (middle, under the game)</div>
       </div>
       <div class="lk cardsOnly">
         <h3>Link for your LONG stream</h3>
@@ -349,9 +351,9 @@
       <ol class="howto barOnly">
         <li>In OBS, click the scene you use for <b>long</b> streams.</li>
         <li>In the <b>Sources</b> box click <kbd>+</kbd>, pick <b>Browser</b>, name it <b>LikesA Bar</b>, and click <b>OK</b>.</li>
-        <li>Untick <b>Local file</b>. Paste the <b>long</b> bar link into <b>URL</b>. Set <b>Width</b> to <span data-bar="w"></span> and <b>Height</b> to <span data-bar="h"></span>. Click <b>OK</b>.</li>
+        <li>Untick <b>Local file</b>. Paste the <b>long</b> bar link into <b>URL</b>. Set <b>Width</b> to <span data-bar="longW"></span> and <b>Height</b> to <span data-bar="h"></span>. Click <b>OK</b>.</li>
         <li>Put it in its spot: right-click <b>LikesA Bar</b>, choose <b>Transform</b>, then <b>Edit Transform</b> (or press <kbd>Ctrl</kbd>+<kbd>E</kbd>). Set <b>Position</b> to <b><span data-bar="longX"></span></b> in the first box and <b><span data-bar="longY"></span></b> in the second. Close the window.</li>
-        <li>Do the same in your <b>short</b> (tall) scene with the <b>short</b> bar link, at <b>Position</b> <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b>.</li>
+        <li>Do the same in your <b>short</b> (tall) scene with the <b>short</b> bar link: <b>Width</b> <span data-bar="shortW"></span>, <b>Height</b> <span data-bar="h"></span>, at <b>Position</b> <b><span data-bar="shortX"></span></b> and <b><span data-bar="shortY"></span></b>.</li>
         <li>Old like or subscriber numbers still in your scenes? Delete them, so nothing shows twice.</li>
       </ol>
       <div class="note barOnly"><b>Why these spots?</b> In your recent long lives the game fills the whole width, with an empty black strip above and below it. The bar sits in the top strip, so it never covers the game, the map or your hand cam. In your short lives it sits right under the game, away from YouTube's buttons on the right and the chat at the bottom. Likes and viewers show only while you're live. Subscribers show all the time. (People who zoom your long stream to fill their phone screen won't see the black strip, so the bar stays out of their way too.)</div>
@@ -374,7 +376,7 @@
 <!-- STEP 5 -->
 <section class="step namesOnly" id="s5">
   <h2><span class="n">5</span>Names of new subscribers <span class="opt">(optional)</span></h2>
-  <p class="lead">A thin strip at the top of your stream slowly scrolls the names of your newest subscribers. You set it up once, in about 5 minutes.</p>
+  <p class="lead"><span class="barOnly">A strip joined to the right side of your bar slowly scrolls the names of your newest subscribers.</span><span class="cardsOnly">A thin strip at the top of your stream slowly scrolls the names of your newest subscribers.</span> You set it up once, in about 5 minutes.</p>
   <div class="body">
     <div class="note" style="margin:0 0 16px"><b>Good to know.</b> YouTube only shares subscribers who keep their subscriptions <b>public</b>. Many people keep them private, so not every new subscriber will show up. An API key can't read subscriber names (only the channel owner can), so this uses a small free Google script in your own Google account. It can only <b>read</b> YouTube, and it sends out only the names.</div>
     <details id="namesHelp" open>
@@ -440,7 +442,31 @@ function doGet() {
     <div class="result" id="namesResult"></div>
 
     <div id="s5links">
-      <div class="links" style="margin-top:18px">
+      <div class="links barOnly" style="margin-top:18px">
+        <div class="lk">
+          <h3>Bar link for your LONG stream (with names)</h3>
+          <p>The same bar, now with the names. It replaces your old bar link.</p>
+          <div class="urlbox"><input type="text" id="urlBarNamesLong" readonly><button class="primary" data-copy="urlBarNamesLong" type="button">Copy</button></div>
+          <div class="size">Browser size: <b>Width <span data-barn="longW"></span></b>, <b>Height <span data-barn="h"></span></b><br>Position: <b><span data-barn="longX"></span></b> and <b><span data-barn="longY"></span></b></div>
+        </div>
+        <div class="lk">
+          <h3>Bar link for your SHORT stream (with names)</h3>
+          <p>The same for your tall scenes.</p>
+          <div class="urlbox"><input type="text" id="urlBarNamesShort" readonly><button class="primary" data-copy="urlBarNamesShort" type="button">Copy</button></div>
+          <div class="size">Browser size: <b>Width <span data-barn="shortW"></span></b>, <b>Height <span data-barn="h"></span></b><br>Position: <b><span data-barn="shortX"></span></b> and <b><span data-barn="shortY"></span></b></div>
+        </div>
+      </div>
+      <div class="obs barOnly">
+        <ol class="howto">
+          <li>In OBS, in your <b>long</b> scene, double-click <b>LikesA Bar</b> (or right-click it and choose <b>Properties</b>). Added nothing yet? Add it as in step 4.</li>
+          <li>Click in <b>URL</b>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, and paste the new <b>long</b> link. Set <b>Width</b> to <span data-barn="longW"></span> (<b>Height</b> stays <span data-barn="h"></span>). Click <b>OK</b>.</li>
+          <li>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> and check the <b>Position</b>: <b><span data-barn="longX"></span></b> and <b><span data-barn="longY"></span></b>.</li>
+          <li>Do the same in your <b>short</b> scene with the <b>short</b> link: <b>Width</b> <span data-barn="shortW"></span>, at <b>Position</b> <b><span data-barn="shortX"></span></b> and <b><span data-barn="shortY"></span></b>.</li>
+          <li>Added a separate <b>LikesA Names</b> strip before? Delete it, so the names don't show twice.</li>
+        </ol>
+        <div class="note">Someone who subscribes during your stream shows up within a minute or two: their name appears in the middle of the strip, in your main colour, then scrolls along with the others. When there's nobody to show, only the bar shows. Want a longer names strip? Make the <b>Width</b> bigger.</div>
+      </div>
+      <div class="links cardsOnly" style="margin-top:18px">
         <div class="lk" style="grid-column:1/-1">
           <h3>Names link (for long and short)</h3>
           <p>One link for both kinds of scene. Only the size and the position are different.</p>
@@ -449,7 +475,7 @@ function doGet() {
             <b>Short</b> scene: Browser <b>Width <span data-names="shortW"></span></b>, <b>Height <span data-names="h"></span></b>. Position <b><span data-names="shortX"></span></b> and <b><span data-names="shortY"></span></b> (black strip above the game)</div>
         </div>
       </div>
-      <div class="obs">
+      <div class="obs cardsOnly">
         <ol class="howto">
           <li>In OBS, in your <b>long</b> scene, add a <b>Browser</b> source named <b>LikesA Names</b>. Untick <b>Local file</b>, paste the names link into <b>URL</b>, and set the long <b>Width</b> and <b>Height</b> above. Click <b>OK</b>.</li>
           <li>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> and set the long <b>Position</b> above.</li>
@@ -478,6 +504,11 @@ const BAR = { w: 640, h: 72, long: { x: 20, y: 14, align: 'left' }, short: { x: 
 // the names strip: long = same top strip, right of the bar; short = black strip above the game (game starts at 128 of 1920)
 const namesBase = base.replace(/likes\.html$/, 'names.html');
 const NAMES = { h: 72, long: { x: 680, y: 14, w: 1220 }, short: { x: 40, y: 28, w: 1000 } };
+// the bar with the names joined on its right end: same spots, a wider box (long: the names run across the whole top strip, to the right edge)
+const BARN = { h: 72, long: { x: 20, y: 14, w: 1880 }, short: { x: 40, y: 896, w: 1000 } };
+const namesInPreview = () => st.kind !== 'cards' && st.names !== 'off';
+const namesInLinks = () => namesInPreview() && !!(st.namesUrl && st.namesOk);
+const barBox = (which, joined) => joined ? { w: BARN[which].w, h: BARN.h, x: BARN[which].x, y: BARN[which].y } : { w: BAR.w, h: BAR.h, x: BAR[which].x, y: BAR[which].y };
 
 let st = Object.assign({ chIn: '', key: '', ch: '', chName: '', kind: 'bar', theme: 'yt', layout: 'row', goal: '', goalNum: 500, label: 'Likes', color: '#ff0033',
     subs: 'on', subsGoal: 'auto', subsGoalNum: 1000, subsLabel: 'Subscribers', viewers: 'on', viewersLabel: 'Watching', names: 'on', namesUrl: '', namesOk: false },
@@ -571,16 +602,25 @@ function link(which, extra) {
 function viewersLink(which, extra) {
   return url(base, Object.assign({}, extra, { count: 'viewers', for: which }, lookParams('viewers')));
 }
-function barLink(which, extra) {
+function barLink(which, extra, joined) {
   const show = ['likes'].concat(st.viewers !== 'off' ? ['viewers'] : [], st.subs !== 'off' ? ['subs'] : []);
-  const p = Object.assign({}, extra, { for: which, align: BAR[which].align, theme: st.theme });
+  const p = Object.assign({}, extra, { for: which, align: joined ? 'left' : BAR[which].align, theme: st.theme });
+  if (joined) { p.names = '1'; if (st.namesUrl && !p.demo) p.src = st.namesUrl; }
   if (show.length < 3) p.show = show.join(',');
   if (st.color.toLowerCase() !== '#ff0033') p.color = st.color.replace('#', '');
   return url(barBase, p);
 }
-document.querySelectorAll('[data-bar]').forEach(e => {
-  e.textContent = { w: BAR.w, h: BAR.h, longX: BAR.long.x, longY: BAR.long.y, shortX: BAR.short.x, shortY: BAR.short.y }[e.dataset.bar];
-});
+/* the size and position numbers in steps 4 and 5 (the box is wider when the names ride along) */
+function paintBarNumbers() {
+  const fill = (attr, joined) => {
+    const L = barBox('long', joined), S = barBox('short', joined);
+    document.querySelectorAll('[data-' + attr + ']').forEach(e => {
+      e.textContent = { longW: L.w, shortW: S.w, h: L.h, longX: L.x, longY: L.y, shortX: S.x, shortY: S.y }[e.dataset[attr]];
+    });
+  };
+  fill('bar', namesInLinks());
+  fill('barn', true);
+}
 function namesLink(extra) {
   const p = Object.assign({}, extra, { theme: st.theme });
   if (st.color.toLowerCase() !== '#ff0033') p.color = st.color.replace('#', '');
@@ -637,12 +677,13 @@ function renderPreviews() {
       setups.push({ frame: $('pvWide'), ifr: c.wide, canvas: [1920, 1080], pos: wideSpots[spot], off: !c.on || isBar, src: () => c.src('long') });
       setups.push({ frame: $('pvTall'), ifr: c.tall, canvas: [1080, 1920], pos: tallSpots[spot], off: !c.on || isBar, src: () => c.src('short') });
     });
-    // the slim bar: one per canvas, at its spot
-    ['long', 'short'].forEach(f => setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideBar' : 'ifTallBar'),
-      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [BAR[f].x, BAR[f].y], size: [BAR.w, BAR.h], off: !isBar, src: () => barLink(f, demo) }));
-    // the names strip (pretend names)
+    // the slim bar: one per canvas, at its spot (with the names rolling out from behind it)
+    const joined = namesInPreview();
+    ['long', 'short'].forEach(f => { const bx = barBox(f, joined); setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideBar' : 'ifTallBar'),
+      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [bx.x, bx.y], size: [bx.w, bx.h], off: !isBar, src: () => barLink(f, demo, joined) }); });
+    // the names strip on its own (big cards only; pretend names)
     ['long', 'short'].forEach(f => setups.push({ frame: $(f === 'long' ? 'pvWide' : 'pvTall'), ifr: $(f === 'long' ? 'ifWideNames' : 'ifTallNames'),
-      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [NAMES[f].x, NAMES[f].y], size: [NAMES[f].w, NAMES.h], off: st.names === 'off',
+      canvas: f === 'long' ? [1920, 1080] : [1080, 1920], pos: [NAMES[f].x, NAMES[f].y], size: [NAMES[f].w, NAMES.h], off: st.names === 'off' || isBar,
       src: () => namesLink({ demo: '1', preview: '1' }) }));
     setups.forEach(s => {
       [s.ifr.width, s.ifr.height] = s.size || [w, h];
@@ -672,13 +713,18 @@ function renderLinks() {
   $('urlViewersLong').value = ready ? viewersLink('long', auth) : '';
   $('urlViewersShort').value = ready ? viewersLink('short', auth) : '';
   $('urlSubs').value = ready ? subsLink(auth) : '';
-  $('urlBarLong').value = ready ? barLink('long', auth) : '';
-  $('urlBarShort').value = ready ? barLink('short', auth) : '';
+  const withNames = namesInLinks();
+  $('urlBarLong').value = ready ? barLink('long', auth, withNames) : '';
+  $('urlBarShort').value = ready ? barLink('short', auth, withNames) : '';
+  document.body.classList.toggle('bar-names', withNames);
+  paintBarNumbers();
   const nready = !!(st.namesUrl && st.namesOk);
-  $('s5links').classList.toggle('locked', !nready);
+  $('s5links').classList.toggle('locked', !nready || (st.kind !== 'cards' && !ready));
   $('urlNames').value = nready ? namesLink({ src: st.namesUrl }) : '';
+  $('urlBarNamesLong').value = ready && withNames ? $('urlBarLong').value : '';
+  $('urlBarNamesShort').value = ready && withNames ? $('urlBarShort').value : '';
   $('s5').classList.toggle('done', nready);
-  $('testLink').href = ready ? (st.kind !== 'cards' ? barLink('long', auth) : link('long', auth)) : '#';
+  $('testLink').href = ready ? (st.kind !== 'cards' ? $('urlBarLong').value : link('long', auth)) : '#';
   const [w, h] = SIZES[st.layout];
   document.querySelectorAll('.size .w').forEach(e => e.textContent = w);
   document.querySelectorAll('.size .h').forEach(e => e.textContent = h);
@@ -819,7 +865,7 @@ $('namesCheck').onclick = async () => {
       ? `<li>Newest public subscribers: <b>${names.slice(0, 5).map(esc).join('</b>, <b>')}</b>${names.length > 5 ? ' and more' : ''}.</li>`
       : '<li>No public subscribers to show yet. That\'s OK: names appear when someone subscribes with a public subscription.</li>';
     out.className = 'result show ok';
-    out.innerHTML = `<ul style="margin:0">${lines}</ul><div style="margin-top:8px">All good. Copy the names link below into OBS.</div>`;
+    out.innerHTML = `<ul style="margin:0">${lines}</ul><div style="margin-top:8px">${st.kind !== 'cards' ? 'All good. Your bar links now carry the names: copy them below into OBS.' : 'All good. Copy the names link below into OBS.'}</div>`;
     $('namesHelp').open = false;
     renderLinks();
   } catch (e) {

@@ -17,6 +17,7 @@
     speed = how fast it scrolls (default 2; 1 = slow, 4 = fast)
     label = the word in front (default "New subs"; empty = no word)
     demo  = 1 (pretend names, for testing)    preview = 1 (always show messages, used by setup.html)
+    joined = 1 (used by bar.html: the strip is joined to the bar's right end, with no word in front)
 -->
 <style>
   :root{
@@ -47,6 +48,8 @@
   #strip.off{opacity:0}
   .t-clean #strip{padding-left:.1em;padding-right:.1em}
   .t-clean .nm,.t-clean .lab .tx{text-shadow:0 .05em .22em rgba(0,0,0,.8)}
+  /* joined to the bar: the left end hides behind the bar, so it is square and has no edge line */
+  .joined #strip{left:0;border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;padding-left:.3em}
 
   .lab{flex:none;position:relative;display:flex;align-items:center;gap:.3em;margin-right:.5em;padding-right:.5em;line-height:1.2}
   .lab::after{content:"";position:absolute;right:0;top:50%;width:.06em;height:.8em;background:var(--sep);transform:translateY(-50%)}
@@ -99,17 +102,21 @@ const cfg = {
   count: Math.max(1, Math.min(50, parseInt(P.get('count'), 10) || 10)),
   speed: Math.max(.5, Math.min(8, parseFloat(P.get('speed')) || 2)),
   label: P.has('label') ? P.get('label').slice(0, 24) : 'New subs',
+  joined: P.get('joined') === '1',
   demo: P.get('demo'),
   preview: P.get('preview') === '1'
 };
 if (!['yt', 'dark', 'light', 'red', 'clean'].includes(cfg.theme)) cfg.theme = 'yt';
 const DEMO = cfg.demo !== null;
-const inOBS = !!window.obsstudio;
+// inside the bar (joined), OBS talks to the bar's page, so listen there
+const host = (() => { try { if (parent !== window && parent.obsstudio) return parent; } catch (e) {} return window; })();
+const inOBS = !!host.obsstudio;
 // only ever ask a Google Apps Script web app
 const SRC_OK = /^https:\/\/script\.google(usercontent)?\.com\/[\w\-./?=&%]+$/.test(cfg.src);
 
 const root = document.documentElement;
 root.classList.add('t-' + cfg.theme);
+if (cfg.joined) root.classList.add('joined');
 if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cfg.color)) root.style.setProperty('--accent', '#' + cfg.color);
 
 const $ = id => document.getElementById(id);
@@ -117,6 +124,7 @@ const strip = $('strip'), win = $('win'), track = $('track'), statusEl = $('stat
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 $('labTx').textContent = cfg.label;
 $('labTx').hidden = !cfg.label;
+$('lab').hidden = cfg.joined;
 
 /* ---------- pretend names (demo=1) ---------- */
 const demo = {
@@ -255,8 +263,12 @@ function build(names, isNew) {
   track.append(run.cloneNode(true));                         // two copies, so the loop has no gap
   const runW = run.offsetWidth;
   const em = parseFloat(getComputedStyle(strip).fontSize) || 30;
+  const dur = runW / (cfg.speed * em);
   track.style.setProperty('--runw', runW + 'px');
-  track.style.setProperty('--dur', (runW / (cfg.speed * em)).toFixed(2) + 's');
+  track.style.setProperty('--dur', dur.toFixed(2) + 's');
+  // joined to the bar, the left end hides behind it: start with the newest name in the middle, so it can be read before it slides behind the bar
+  const lead = cfg.joined ? Math.min(runW, Math.round(winW * 0.5)) : 0;
+  track.style.animationDelay = lead ? (-(runW - lead) / runW * dur).toFixed(3) + 's' : '';
   void track.offsetWidth;
   track.classList.add('roll');
 }
@@ -306,12 +318,12 @@ function status() {
 /* ---------- OBS: ask more often while streaming or recording ---------- */
 if (inOBS) {
   try {
-    window.obsstudio.getStatus(s => { S.obsStreaming = !!(s && s.streaming); S.obsRecording = !!(s && s.recording); status(); });
+    host.obsstudio.getStatus(s => { S.obsStreaming = !!(s && s.streaming); S.obsRecording = !!(s && s.recording); status(); });
   } catch (e) {}
-  addEventListener('obsStreamingStarted', () => { S.obsStreaming = true; status(); setTimeout(() => tick(true), 5000); });
-  addEventListener('obsStreamingStopped', () => { S.obsStreaming = false; status(); });
-  addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
-  addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
+  host.addEventListener('obsStreamingStarted', () => { S.obsStreaming = true; status(); setTimeout(() => tick(true), 5000); });
+  host.addEventListener('obsStreamingStopped', () => { S.obsStreaming = false; status(); });
+  host.addEventListener('obsRecordingStarted', () => { S.obsRecording = true; status(); });
+  host.addEventListener('obsRecordingStopped', () => { S.obsRecording = false; status(); });
 }
 
 /* setup's "Show a new subscriber" button (pretend numbers only) */

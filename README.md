@@ -2,13 +2,11 @@
 
 **To start, open https://adithyax2.github.io/LikesA/** (free GitHub Pages; it's always there). It walks you through everything.
 
-![The slim bar: likes, people watching now, subscribers. A new subscriber makes the number count up slowly](images/bar.gif)
-
-![The names strip: newest subscribers scrolling slowly, the newest in red](images/names.gif)
+![The slim bar with the names strip joined to its right end: likes, people watching now, subscribers, then the newest subscribers scrolling slowly. A new subscriber makes the number count up slowly, and their name shows up in red](images/bar-names.gif)
 
 | Long stream (16:9) | Short stream (9:16) |
 |---|---|
-| <img src="images/layout-long.png" alt="Long stream: the bar and the names strip in the black strip above the game" width="560"> | <img src="images/layout-short.png" alt="Short stream: names above the game, the bar under it" width="177"> |
+| <img src="images/layout-long.png" alt="Long stream: the bar with the names running across the black strip above the game, to the right edge" width="560"> | <img src="images/layout-short.png" alt="Short stream: the bar with the names, right under the game" width="177"> |
 
 *The pictures use pretend numbers and names. On the setup page, the **▶ Show a new subscriber** button plays this in the preview.*
 
@@ -19,9 +17,9 @@ You can also double-click `setup.html` in this folder; it works the same way, wi
 - To change the pages: edit the files here, then `git commit` and `git push` (repo `Adithyax2/LikesA`, branch `main`). GitHub Pages updates in about a minute.
 
 - `setup.html`: the one-time setup. You get a free YouTube API key, check your channel, pick a look, and copy the links into OBS Browser sources.
-- `bar.html`: the **slim bar** (the default). Likes, live viewers and subscribers on one small line, one Browser source per scene (a long link and a short link).
+- `bar.html`: the **slim bar** (the default). Likes, live viewers and subscribers on one small line, one Browser source per scene (a long link and a short link). With `names=1` it carries the names strip on its right end, in the same Browser source.
 - `likes.html`: the **big cards**, one Browser source per number: likes for long and short, live viewers for long and short, and one for subscribers that goes in both.
-- `names.html`: the **names strip**. It slowly scrolls the names of your newest subscribers. One link for long and short scenes.
+- `names.html`: the **names strip**. It slowly scrolls the names of your newest subscribers. The bar loads it by itself; with the big cards it's its own Browser source (one link for long and short scenes).
 - `apps-script/`: the small Google Apps Script the names strip needs (setup step 5 shows it with Copy buttons).
 
 OBS loads them through the links from setup.html (Browser source, "Local file" unticked, `file:///...bar.html?...` or `file:///...likes.html?...`).
@@ -29,6 +27,7 @@ OBS loads them through the links from setup.html (Browser source, "Local file" u
 ## Where the bar goes (from the channel's own lives, checked 2026-12-11)
 - **Long (1920×1080):** the phone game fills the full width, with an empty black strip above it (rows 0–100) and below it (976–1080). The same in every long live checked. The bar goes in the top strip, top left: Browser 640×72 at Position 20, 14. It never covers the game, the minimap or the hand cam. Viewers who zoom the stream to fill a phone screen don't see the strip, so the bar stays out of their way too.
 - **Short (1080×1920):** the game is on top (rows 128–885) with the hand cam under it. The bar goes in the middle, right under the game: Browser 640×72 at Position 220, 896. That's away from YouTube's phone buttons (right side) and the live chat (bottom). It's the same row where the old like and subscriber numbers sat.
+- **With the names joined on** (setup step 5), the same spots get a wider box: long **1880×72 at 20, 14** (the names run across the whole top strip, to the right edge), short **1000×72 at 40, 896**.
 - Set the position in OBS with right-click → Transform → Edit Transform (Ctrl+E).
 
 ## How it works
@@ -59,15 +58,17 @@ OBS loads them through the links from setup.html (Browser source, "Local file" u
 - Likes and viewers show only while you're live. Subscribers show all the time, so off air the bar shows just the subscribers.
 - It asks YouTube exactly what the cards ask, and uses the same localStorage caches (`likesa:v1:<ch>` and `likesa:v1:<ch>:subs`). The long bar, the short bar and any cards together cost the same quota as one set.
 - It fills the height of its Browser box. In 640×72 the numbers are about 35 px tall on a 1080 canvas.
-- Link settings: `key`, `ch`, `for` long|short|any, `show` (any of likes,viewers,subs, comma separated; default all three), `theme` yt|dark|light|red|clean (yt = dark see-through box with red icons), `align` left|center|right (where the bar sits in its box), `color` (hex, no #), `demo=0|1|2`, `preview=1`.
+- Link settings: `key`, `ch`, `for` long|short|any, `show` (any of likes,viewers,subs, comma separated; default all three), `theme` yt|dark|light|red|clean (yt = dark see-through box with red icons), `align` left|center|right (where the bar sits in its box), `color` (hex, no #), `demo=0|1|2`, `preview=1`, `names=1` (join the names strip; the script link goes after `#` as `src=...`, next to the key), plus the strip's `count` and `speed`.
+- With `names=1` the bar sits at the left of its box (at most 60% of the width) and the names strip fills the rest: it starts just behind the bar's rounded right end, is a bit thinner than the bar (78% of its height), and has no "New subs" word. It shows and hides with the bar.
 
 ## The names strip (names.html)
 - YouTube only tells the **channel owner** who subscribed, never an API key. So the names come from a small free Google Apps Script in the owner's own Google account (`apps-script/Code.gs` + `apps-script/appsscript.json`), deployed as a Web app ("Execute as: Me", "Who has access: Anyone").
 - The script asks `subscriptions.list` with `myRecentSubscribers=true` (newest first) and sends back only the names, the channel name and its id. It has **read-only** YouTube permission (`youtube.readonly`). It keeps its answer for 50 s, so several strips share it.
 - **Only public subscriptions are shared by YouTube.** People who keep their subscriptions private never show up, so the strip shows some new subscribers, not all of them.
 - The strip asks the script every minute while OBS is streaming or recording (and in a browser tab), every 5 minutes when OBS is just open. A new name joins at the end of the current loop, first in line and in the main colour, so nothing jumps.
-- Where it goes: **long** Browser 1220×72 at Position 680, 14 (same top strip, right of the bar); **short** Browser 1000×72 at Position 40, 28 (black strip above the game, which starts at row 128).
-- Link settings: `src` (the script's Web app URL; it goes after `#`, like the key), `theme`, `color`, `count` (how many names, default 10), `speed` (default 2; 1 slow, 4 fast), `label` (default "New subs"), `demo=1`, `preview=1`. It only ever asks `https://script.google.com/...` links.
+- With the slim bar it rides on the bar (see above): setup step 5 gives new bar links that carry the names. A new name starts in the middle of the strip, so it can be read before it slides behind the bar.
+- With the big cards it's its own Browser source: **long** 1220×72 at Position 680, 14; **short** 1000×72 at Position 40, 28 (black strip above the game, which starts at row 128).
+- Link settings: `src` (the script's Web app URL; it goes after `#`, like the key), `theme`, `color`, `count` (how many names, default 10), `speed` (default 2; 1 slow, 4 fast), `label` (default "New subs"), `joined=1` (set by the bar: no label, square left end), `demo=1`, `preview=1`. It only ever asks `https://script.google.com/...` links.
 - With nobody to show, the strip stays hidden. Messages only show in the first 90 s after OBS loads it, never while streaming or recording.
 
 ## Link settings (likes.html, the big cards)
