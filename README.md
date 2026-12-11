@@ -1,6 +1,11 @@
 # LikesA: YouTube likes, live viewers and subscribers for OBS
 
-**To start, double-click `setup.html`.** It walks you through everything.
+**To start, open https://adithyax2.github.io/LikesA/** (free GitHub Pages; it's always there). It walks you through everything.
+You can also double-click `setup.html` in this folder; it works the same way, without the internet page.
+
+- The counter links point to the online pages, so OBS loads them from the internet and they keep working even if this folder moves.
+- The API key sits after `#` in each link (`...bar.html?ch=UC...&for=long#key=...`). Browsers never send the `#` part to the web server, so GitHub never sees the key; only Google does, when the counter asks YouTube. Older links with `?key=` still work.
+- To change the pages: edit the files here, then `git commit` and `git push` (repo `Adithyax2/LikesA`, branch `main`). GitHub Pages updates in about a minute.
 
 - `setup.html`: the one-time setup. You get a free YouTube API key, check your channel, pick a look, and copy the links into OBS Browser sources.
 - `bar.html`: the **slim bar** (the default). Likes, live viewers and subscribers on one small line, one Browser source per scene (a long link and a short link).
